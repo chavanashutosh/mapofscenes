@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Map of Scenes
 
-## Getting Started
+Interactive web map of real-world film and TV filming locations — **[mapofscenes.com](https://mapofscenes.com)**.
 
-First, run the development server:
+Inspired by the *idea* of film-location discovery sites — **not** scraped from Atlas of Wonders or any copyrighted blog content. Seed entries use original short summaries and Wikimedia Commons images (credited on each card).
+
+## Stack
+
+- Next.js (App Router) + TypeScript + Tailwind CSS
+- MapLibre GL JS on OpenFreeMap tiles
+- JSON files under `data/` for published locations, submissions, users, and Agent API keys
+- Stripe for paid Agent API (no ads)
+- Deploy: Orbytals (Dokploy) behind Cloudflare DNS
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # set NEXT_PUBLIC_APP_URL; add Stripe keys for checkout
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Agent discovery & monetization
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/llms.txt`, `/sitemap.xml`, `/locations/{id}`, `/locations/{id}.md` — citeable public pages
+- `/developers` — paid Agent API docs + Stripe checkout
+- `GET /api/locations` — free sample only; full dump at `GET /api/v1/locations` with `Authorization: Bearer ra_…`
+- Cloudflare Pay Per Crawl: deferred until billing — see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
 
-## Learn More
+## Data
 
-To learn more about Next.js, take a look at the following resources:
+| File | Purpose |
+|------|---------|
+| `data/locations.json` | Published locations shown on the map |
+| `data/submissions.json` | Pending user contributions |
+| `data/users.json` / `data/sessions.json` | Auth |
+| `data/api-keys.json` | Hashed Agent API keys |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Promote submissions via **Admin** (`/admin`) when signed in as an admin.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Contribute flow
 
-## Deploy on Vercel
+`/contribute` requires login. Posts go to `POST /api/contribute` and stay `pending` until an admin approves them.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run dev      # development server
+npm run build    # production build
+npm run start    # run production build
+npm run lint     # eslint
+```
+
+## Image & poster credits
+
+Every location panel shows:
+
+- **Location photo** — Wikimedia photographer credit and licence where available
+- **Film poster** — Wikipedia/studio artwork with a clear note that posters may be copyrighted and are shown for identification only
+
+Prefer Commons URLs when contributing location photos. Only submit poster links you have rights to share.

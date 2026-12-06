@@ -1,0 +1,611 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import maplibregl, {
+  type ExpressionSpecification,
+  type GeoJSONSource,
+  type Map as MapLibreMap,
+  type MapGeoJSONFeature,
+  type MapMouseEvent,
+} from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { loadCinematicStyle, MAP_COLORS } from "@/lib/map-style";
+import type { FilmLocation } from "@/lib/types";
+
+type Bounds = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
+export type MapInsets = { top: number; right: number; bottom: number; left: number };
+
+type Props = {
+  locations: FilmLocation[];
+  selectedId?: string | null;
+  selectedIds?: string[];
+  /** Explicit selected locations (may be outside `locations`, e.g. filtered out). */
+  selectedLocations?: FilmLocation[];
+  onSelect: (location: FilmLocation) => void;
+  flyToLocation?: FilmLocation | null;
+  flyToBounds?: Bounds | null;
+  /** Zoom used when flying to a single location. */
+  flyZoom?: number;
+  /** Screen-space padding so flown-to points are not hidden under overlays. */
+  insets?: MapInsets;
+  interactivePick?: boolean;
+  onMapClick?: (coords: { lat: number; lng: number }) => void;
+  pickMarker?: { lat: number; lng: number } | null;
+  className?: string;
+  initialView?: { center: [number, number]; zoom: number };
+};
+
+const SOURCE_ID = "film-locations";
+const SELECTED_SOURCE_ID = "film-selected";
+const CLUSTER_GLOW_LAYER = "clusters-glow";
+const CLUSTER_LAYER = "clusters";
+const CLUSTER_COUNT_LAYER = "cluster-count";
+const POINT_GLOW_LAYER = "unclustered-glow";
+const POINT_LAYER = "unclustered-point";
+const POINT_LABEL_LAYER = "unclustered-label";
+const SELECTED_PULSE_LAYER = "selected-pulse";
+const SELECTED_RING_LAYER = "selected-ring";
+const SELECTED_DOT_LAYER = "selected-dot";
+
+const ZERO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+const KIND_COLOR: ExpressionSpecification = [
+  "match",
+  ["get", "kind"],
+  "series",
+  MAP_COLORS.series,
+  MAP_COLORS.movie,
+];
+
+/** Colour a cluster by its film/series mix: teal → champagne → amber. */
+const CLUSTER_COLOR: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["/", ["get", "movies"], ["get", "point_count"]],
+  0,
+  MAP_COLORS.series,
+  0.5,
+  MAP_COLORS.mixed,
+  1,
+  MAP_COLORS.movie,
+];
+
+function toFeatures(locations: FilmLocation[]) {
+  return {
+    type: "FeatureCollection" as const,
+    features: locations.map((loc, index) => ({
+      type: "Feature" as const,
+      id: index,
+      properties: { id: loc.id, kind: loc.kind, title: loc.title },
+      geometry: {
+        type: "Point" as const,
+        coordinates: [loc.lng, loc.lat] as [number, number],
+      },
+    })),
+  };
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function tipContent(lines: { text: string; className: string }[]) {
+  const root = document.createElement("div");
+  for (const line of lines) {
+    const el = document.createElement("div");
+    el.className = line.className;
+    el.textContent = line.text;
+    root.appendChild(el);
+  }
+  return root;
+}
+
+export default function MapView({
+  locations,
+  selectedId = null,
+  selectedIds,
+  selectedLocations,
+  onSelect,
+  flyToLocation,
+  flyToBounds = null,
+  flyZoom = 9,
+  insets = ZERO_INSETS,
+  interactivePick = false,
+  onMapClick,
+  pickMarker,
+  className,
+  initialView,
+}: Props) {
+  const activeIds = useMemo(
+    () => selectedIds ?? (selectedId ? [selectedId] : []),
+    [selectedIds, selectedId],
+  );
+  const activeIdsKey = activeIds.join("|");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const locationsRef = useRef(locations);
+  const selectedRef = useRef<FilmLocation[]>([]);
+  const onSelectRef = useRef(onSelect);
+  const onMapClickRef = useRef(onMapClick);
+  const insetsRef = useRef(insets);
+  const initialViewRef = useRef(initialView);
+  const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  const selected = useMemo(() => {
+    if (selectedLocations) return selectedLocations;
+    if (activeIds.length === 0) return [];
+    const ids = new Set(activeIds);
+    return locations.filter((loc) => ids.has(loc.id));
+  }, [selectedLocations, activeIds, locations]);
+
+  useLayoutEffect(() => {
+    locationsRef.current = locations;
+    selectedRef.current = selected;
+    onSelectRef.current = onSelect;
+    onMapClickRef.current = onMapClick;
+    insetsRef.current = insets;
+  });
+
+  // Create the map once (per pick-mode).
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || mapRef.current) return;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+
+    void loadCinematicStyle().then((style) => {
+      if (cancelled || !containerRef.current) return;
+      const view = initialViewRef.current ?? { center: [12, 28] as [number, number], zoom: 1.7 };
+      const map = new maplibregl.Map({
+        container,
+        style,
+        center: view.center,
+        zoom: view.zoom,
+        minZoom: 1.2,
+        attributionControl: { compact: true },
+        fadeDuration: 180,
+      });
+      mapRef.current = map;
+      map.addControl(
+        new maplibregl.NavigationControl({ showCompass: false }),
+        "bottom-right",
+      );
+
+      const tip = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 14,
+        className: "map-tip",
+        maxWidth: "260px",
+      });
+
+      let hoveredId: number | string | null = null;
+      const clearHover = () => {
+        if (hoveredId != null && map.getSource(SOURCE_ID)) {
+          map.setFeatureState({ source: SOURCE_ID, id: hoveredId }, { hover: false });
+        }
+        hoveredId = null;
+        tip.remove();
+        map.getCanvas().style.cursor = interactivePick ? "crosshair" : "";
+      };
+
+      const applyLayers = () => {
+        if (map.getSource(SOURCE_ID)) return;
+
+        map.addSource(SOURCE_ID, {
+          type: "geojson",
+          data: toFeatures(locationsRef.current),
+          cluster: true,
+          clusterMaxZoom: 11,
+          clusterRadius: 46,
+          clusterProperties: {
+            movies: ["+", ["case", ["==", ["get", "kind"], "movie"], 1, 0]],
+          },
+        });
+        map.addSource(SELECTED_SOURCE_ID, {
+          type: "geojson",
+          data: toFeatures(selectedRef.current),
+        });
+
+        const clusterRadius: ExpressionSpecification = [
+          "step",
+          ["get", "point_count"],
+          15,
+          10,
+          19,
+          50,
+          24,
+          200,
+          30,
+          800,
+          37,
+        ];
+
+        map.addLayer({
+          id: CLUSTER_GLOW_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": CLUSTER_COLOR,
+            "circle-radius": ["+", clusterRadius, 10],
+            "circle-blur": 0.85,
+            "circle-opacity": 0.28,
+          },
+        });
+        map.addLayer({
+          id: CLUSTER_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": MAP_COLORS.clusterFill,
+            "circle-opacity": 0.92,
+            "circle-radius": clusterRadius,
+            "circle-stroke-width": 1.75,
+            "circle-stroke-color": CLUSTER_COLOR,
+          },
+        });
+        map.addLayer({
+          id: CLUSTER_COUNT_LAYER,
+          type: "symbol",
+          source: SOURCE_ID,
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": "{point_count_abbreviated}",
+            "text-size": ["step", ["get", "point_count"], 11, 50, 12, 200, 13],
+            "text-font": ["Noto Sans Bold"],
+            "text-allow-overlap": true,
+          },
+          paint: { "text-color": "#f4efe6" },
+        });
+
+        map.addLayer({
+          id: POINT_GLOW_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-color": KIND_COLOR,
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 16],
+            "circle-blur": 1,
+            "circle-opacity": [
+              "case",
+              ["boolean", ["feature-state", "hover"], false],
+              0.65,
+              0.32,
+            ],
+          },
+        });
+        map.addLayer({
+          id: POINT_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-color": KIND_COLOR,
+            "circle-radius": [
+              "case",
+              ["boolean", ["feature-state", "hover"], false],
+              ["interpolate", ["linear"], ["zoom"], 3, 7, 14, 10],
+              ["interpolate", ["linear"], ["zoom"], 3, 4.5, 14, 7.5],
+            ],
+            "circle-stroke-width": 1.5,
+            "circle-stroke-color": [
+              "case",
+              ["boolean", ["feature-state", "hover"], false],
+              MAP_COLORS.selected,
+              MAP_COLORS.ink,
+            ],
+          },
+        });
+        map.addLayer({
+          id: POINT_LABEL_LAYER,
+          type: "symbol",
+          source: SOURCE_ID,
+          filter: ["!", ["has", "point_count"]],
+          minzoom: 10.5,
+          layout: {
+            "text-field": ["get", "title"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-offset": [0, 1.25],
+            "text-anchor": "top",
+            "text-max-width": 9,
+            "text-optional": true,
+          },
+          paint: {
+            "text-color": "#d8d2c8",
+            "text-halo-color": "rgba(7, 8, 11, 0.92)",
+            "text-halo-width": 1.4,
+          },
+        });
+
+        map.addLayer({
+          id: SELECTED_PULSE_LAYER,
+          type: "circle",
+          source: SELECTED_SOURCE_ID,
+          paint: {
+            "circle-color": KIND_COLOR,
+            "circle-radius": 14,
+            "circle-opacity": 0.25,
+            "circle-blur": 0.4,
+          },
+        });
+        map.addLayer({
+          id: SELECTED_RING_LAYER,
+          type: "circle",
+          source: SELECTED_SOURCE_ID,
+          paint: {
+            "circle-color": "rgba(0,0,0,0)",
+            "circle-radius": 12,
+            "circle-stroke-width": 2,
+            "circle-stroke-color": MAP_COLORS.selected,
+          },
+        });
+        map.addLayer({
+          id: SELECTED_DOT_LAYER,
+          type: "circle",
+          source: SELECTED_SOURCE_ID,
+          paint: {
+            "circle-color": KIND_COLOR,
+            "circle-radius": 6.5,
+            "circle-stroke-width": 1.5,
+            "circle-stroke-color": MAP_COLORS.ink,
+          },
+        });
+      };
+
+      let loaded = false;
+      map.on("load", () => {
+        loaded = true;
+        const pad = insetsRef.current;
+        if (pad.left || pad.right || pad.top || pad.bottom) {
+          map.jumpTo({ center: view.center, zoom: view.zoom, padding: pad });
+        }
+        applyLayers();
+        setStatus("ready");
+      });
+      map.on("error", () => {
+        // Tile hiccups after load are routine; only a failed initial load is fatal.
+        if (!loaded && !map.isStyleLoaded()) setStatus("error");
+      });
+
+      // Subtle pulse on the selected marker(s).
+      let frame = 0;
+      const animate = (time: number) => {
+        if (map.getLayer(SELECTED_PULSE_LAYER)) {
+          const t = (time % 1800) / 1800;
+          map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-radius", 12 + t * 22);
+          map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-opacity", 0.38 * (1 - t));
+        }
+        frame = requestAnimationFrame(animate);
+      };
+      if (!prefersReducedMotion()) frame = requestAnimationFrame(animate);
+
+      const zoomIntoCluster = (feature: MapGeoJSONFeature | undefined) => {
+        const clusterId = feature?.properties?.cluster_id as number | undefined;
+        const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+        if (clusterId == null || !source || feature?.geometry.type !== "Point") return;
+        const center = feature.geometry.coordinates as [number, number];
+        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          if (zoom == null) return;
+          map.easeTo({
+            center,
+            zoom: zoom + 0.25,
+            duration: prefersReducedMotion() ? 0 : 650,
+          });
+        });
+      };
+
+      map.on("click", CLUSTER_LAYER, (e) => zoomIntoCluster(e.features?.[0]));
+
+      map.on("click", POINT_LAYER, (e) => {
+        const id = e.features?.[0]?.properties?.id as string | undefined;
+        if (!id) return;
+        const match = locationsRef.current.find((loc) => loc.id === id);
+        if (match) onSelectRef.current(match);
+      });
+      map.on("click", SELECTED_DOT_LAYER, (e) => {
+        const id = e.features?.[0]?.properties?.id as string | undefined;
+        if (!id) return;
+        const match =
+          selectedRef.current.find((loc) => loc.id === id) ??
+          locationsRef.current.find((loc) => loc.id === id);
+        if (match) onSelectRef.current(match);
+      });
+
+      map.on("mousemove", POINT_LAYER, (e) => {
+        const feature = e.features?.[0];
+        if (!feature || feature.geometry.type !== "Point") return;
+        if (hoveredId !== feature.id) {
+          if (hoveredId != null) {
+            map.setFeatureState({ source: SOURCE_ID, id: hoveredId }, { hover: false });
+          }
+          hoveredId = feature.id ?? null;
+          if (hoveredId != null) {
+            map.setFeatureState({ source: SOURCE_ID, id: hoveredId }, { hover: true });
+          }
+          const loc = locationsRef.current.find((l) => l.id === feature.properties?.id);
+          if (loc) {
+            tip
+              .setLngLat(feature.geometry.coordinates as [number, number])
+              .setDOMContent(
+                tipContent([
+                  {
+                    text: `${loc.kind === "series" ? "Series" : "Film"}${loc.year ? ` · ${loc.year}` : ""}`,
+                    className: `map-tip-kind is-${loc.kind}`,
+                  },
+                  { text: loc.title, className: "map-tip-title" },
+                  { text: `${loc.name}${loc.country ? ` · ${loc.country}` : ""}`, className: "map-tip-place" },
+                ]),
+              )
+              .addTo(map);
+          }
+        }
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", POINT_LAYER, clearHover);
+
+      map.on("mousemove", CLUSTER_LAYER, (e) => {
+        const feature = e.features?.[0];
+        if (!feature || feature.geometry.type !== "Point") return;
+        const count = Number(feature.properties?.point_count ?? 0);
+        const movies = Number(feature.properties?.movies ?? 0);
+        tip
+          .setLngLat(feature.geometry.coordinates as [number, number])
+          .setDOMContent(
+            tipContent([
+              { text: `${count.toLocaleString()} locations`, className: "map-tip-title" },
+              {
+                text: `${movies.toLocaleString()} film · ${(count - movies).toLocaleString()} series`,
+                className: "map-tip-place",
+              },
+              { text: "Click to zoom in", className: "map-tip-hint" },
+            ]),
+          )
+          .addTo(map);
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", CLUSTER_LAYER, clearHover);
+      map.on("mouseenter", SELECTED_DOT_LAYER, () => {
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", SELECTED_DOT_LAYER, () => {
+        map.getCanvas().style.cursor = interactivePick ? "crosshair" : "";
+      });
+      map.on("movestart", () => tip.remove());
+
+      const handleMapClick = (e: MapMouseEvent) => {
+        if (!interactivePick) return;
+        onMapClickRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+      };
+      map.on("click", handleMapClick);
+      if (interactivePick) map.getCanvas().style.cursor = "crosshair";
+
+      const resizeObserver = new ResizeObserver(() => map.resize());
+      resizeObserver.observe(container);
+
+      cleanup = () => {
+        cancelAnimationFrame(frame);
+        resizeObserver.disconnect();
+        tip.remove();
+        pickMarkerRef.current?.remove();
+        pickMarkerRef.current = null;
+        map.remove();
+        mapRef.current = null;
+      };
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [interactivePick]);
+
+  // Keep data in sync with filters.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready") return;
+    (map.getSource(SOURCE_ID) as GeoJSONSource | undefined)?.setData(toFeatures(locations));
+  }, [locations, status]);
+
+  // Selection overlay.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready") return;
+    (map.getSource(SELECTED_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+      toFeatures(selected),
+    );
+  }, [selected, activeIdsKey, status]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyToLocation || status !== "ready") return;
+    const target = {
+      center: [flyToLocation.lng, flyToLocation.lat] as [number, number],
+      zoom: Math.max(map.getZoom(), flyZoom),
+      padding: insetsRef.current,
+    };
+    if (prefersReducedMotion()) map.jumpTo(target);
+    else map.flyTo({ ...target, speed: 1.4, curve: 1.5, essential: true });
+  }, [flyToLocation, flyZoom, status]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyToBounds || status !== "ready") return;
+    const pad = insetsRef.current;
+    map.fitBounds(
+      [
+        [flyToBounds.west, flyToBounds.south],
+        [flyToBounds.east, flyToBounds.north],
+      ],
+      {
+        padding: {
+          top: pad.top + 56,
+          right: pad.right + 56,
+          bottom: pad.bottom + 56,
+          left: pad.left + 56,
+        },
+        maxZoom: 9,
+        duration: prefersReducedMotion() ? 0 : 1100,
+        essential: true,
+      },
+    );
+  }, [flyToBounds, status]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready") return;
+
+    if (!pickMarker) {
+      pickMarkerRef.current?.remove();
+      pickMarkerRef.current = null;
+      return;
+    }
+
+    if (!pickMarkerRef.current) {
+      const el = document.createElement("div");
+      el.className = "pick-marker";
+      el.innerHTML = '<span class="pick-marker-dot"></span>';
+      pickMarkerRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([pickMarker.lng, pickMarker.lat])
+        .addTo(map);
+    } else {
+      pickMarkerRef.current.setLngLat([pickMarker.lng, pickMarker.lat]);
+    }
+  }, [pickMarker, status]);
+
+  return (
+    <div className={`map-frame ${status === "ready" ? "is-ready" : ""}`}>
+      <div
+        ref={containerRef}
+        className={className ?? "map-canvas"}
+        role="region"
+        aria-label="Film locations map"
+      />
+      {status !== "ready" && (
+        <div className="map-status" role="status" aria-live="polite">
+          {status === "loading" ? (
+            <>
+              <span className="map-status-reel" aria-hidden />
+              <span>Developing the map…</span>
+            </>
+          ) : (
+            <span>Map tiles could not load. Check your connection and refresh.</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

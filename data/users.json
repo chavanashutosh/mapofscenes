@@ -1,0 +1,10 @@
+[
+  {
+    "id": "user-a0dd6a93dd0a1596",
+    "email": "admin@mapofscenes.local",
+    "name": "Map of Scenes Admin",
+    "passwordHash": "$2b$10$DcuTRp3WP89Z.qgk2VcPGOTInWcyy13mHWuF2MSzRM23BPcr6hn9C",
+    "role": "admin",
+    "createdAt": "2026-12-06T16:55:44.982Z"
+  }
+]

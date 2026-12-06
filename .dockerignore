@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+!README.md
+.hallmark
+.vercel
+tsconfig.tsbuildinfo
+agent-transcripts
+terminals
