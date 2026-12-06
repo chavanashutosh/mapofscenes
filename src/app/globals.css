@@ -2165,10 +2165,12 @@ kbd {
   .app-shell.sidebar-hidden .sidebar {
     transform: translateY(105%);
     opacity: 1;
-    pointer-events: auto;
+    /* Keep closed sheet inert so it cannot steal map taps (esp. iOS fixed+transform). */
+    pointer-events: none;
   }
   .app-shell.sidebar-hidden .sidebar.is-open {
     transform: translateY(0);
+    pointer-events: auto;
   }
   .sidebar-handle {
     display: block;

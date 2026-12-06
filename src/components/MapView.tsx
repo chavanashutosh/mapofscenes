@@ -46,12 +46,19 @@ const SELECTED_SOURCE_ID = "film-selected";
 const CLUSTER_GLOW_LAYER = "clusters-glow";
 const CLUSTER_LAYER = "clusters";
 const CLUSTER_COUNT_LAYER = "cluster-count";
+const CLUSTER_HIT_LAYER = "clusters-hit";
 const POINT_GLOW_LAYER = "unclustered-glow";
 const POINT_LAYER = "unclustered-point";
 const POINT_LABEL_LAYER = "unclustered-label";
+const POINT_HIT_LAYER = "unclustered-hit";
 const SELECTED_PULSE_LAYER = "selected-pulse";
 const SELECTED_RING_LAYER = "selected-ring";
 const SELECTED_DOT_LAYER = "selected-dot";
+const SELECTED_HIT_LAYER = "selected-hit";
+
+/** Invisible hit radius — larger than visible dots so taps/clicks register reliably. */
+const POINT_HIT_RADIUS = 18;
+const SELECTED_HIT_RADIUS = 22;
 
 const ZERO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -269,6 +276,18 @@ export default function MapView({
           },
           paint: { "text-color": "#f4efe6" },
         });
+        // Transparent hit target above cluster visuals for reliable taps.
+        map.addLayer({
+          id: CLUSTER_HIT_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-radius": ["+", clusterRadius, 8],
+            "circle-opacity": 0.001,
+            "circle-color": "#000",
+          },
+        });
 
         map.addLayer({
           id: POINT_GLOW_LAYER,
@@ -330,6 +349,19 @@ export default function MapView({
             "text-halo-width": 1.4,
           },
         });
+        // Transparent hit target — fixed radius avoids broken query hit-testing
+        // on nested circle-radius expressions (glow/dot are visual only).
+        map.addLayer({
+          id: POINT_HIT_LAYER,
+          type: "circle",
+          source: SOURCE_ID,
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-radius": POINT_HIT_RADIUS,
+            "circle-opacity": 0.001,
+            "circle-color": "#000",
+          },
+        });
 
         map.addLayer({
           id: SELECTED_PULSE_LAYER,
@@ -362,6 +394,16 @@ export default function MapView({
             "circle-radius": 6.5,
             "circle-stroke-width": 1.5,
             "circle-stroke-color": MAP_COLORS.ink,
+          },
+        });
+        map.addLayer({
+          id: SELECTED_HIT_LAYER,
+          type: "circle",
+          source: SELECTED_SOURCE_ID,
+          paint: {
+            "circle-radius": SELECTED_HIT_RADIUS,
+            "circle-opacity": 0.001,
+            "circle-color": "#000",
           },
         });
       };
@@ -408,15 +450,20 @@ export default function MapView({
         });
       };
 
-      map.on("click", CLUSTER_LAYER, (e) => zoomIntoCluster(e.features?.[0]));
+      map.on("click", CLUSTER_HIT_LAYER, (e) => {
+        e.originalEvent.stopPropagation();
+        zoomIntoCluster(e.features?.[0]);
+      });
 
-      map.on("click", POINT_LAYER, (e) => {
+      map.on("click", POINT_HIT_LAYER, (e) => {
+        e.originalEvent.stopPropagation();
         const id = e.features?.[0]?.properties?.id as string | undefined;
         if (!id) return;
         const match = locationsRef.current.find((loc) => loc.id === id);
         if (match) onSelectRef.current(match);
       });
-      map.on("click", SELECTED_DOT_LAYER, (e) => {
+      map.on("click", SELECTED_HIT_LAYER, (e) => {
+        e.originalEvent.stopPropagation();
         const id = e.features?.[0]?.properties?.id as string | undefined;
         if (!id) return;
         const match =
@@ -425,7 +472,7 @@ export default function MapView({
         if (match) onSelectRef.current(match);
       });
 
-      map.on("mousemove", POINT_LAYER, (e) => {
+      map.on("mousemove", POINT_HIT_LAYER, (e) => {
         const feature = e.features?.[0];
         if (!feature || feature.geometry.type !== "Point") return;
         if (hoveredId !== feature.id) {
@@ -455,9 +502,9 @@ export default function MapView({
         }
         map.getCanvas().style.cursor = "pointer";
       });
-      map.on("mouseleave", POINT_LAYER, clearHover);
+      map.on("mouseleave", POINT_HIT_LAYER, clearHover);
 
-      map.on("mousemove", CLUSTER_LAYER, (e) => {
+      map.on("mousemove", CLUSTER_HIT_LAYER, (e) => {
         const feature = e.features?.[0];
         if (!feature || feature.geometry.type !== "Point") return;
         const count = Number(feature.properties?.point_count ?? 0);
@@ -477,11 +524,11 @@ export default function MapView({
           .addTo(map);
         map.getCanvas().style.cursor = "pointer";
       });
-      map.on("mouseleave", CLUSTER_LAYER, clearHover);
-      map.on("mouseenter", SELECTED_DOT_LAYER, () => {
+      map.on("mouseleave", CLUSTER_HIT_LAYER, clearHover);
+      map.on("mouseenter", SELECTED_HIT_LAYER, () => {
         map.getCanvas().style.cursor = "pointer";
       });
-      map.on("mouseleave", SELECTED_DOT_LAYER, () => {
+      map.on("mouseleave", SELECTED_HIT_LAYER, () => {
         map.getCanvas().style.cursor = interactivePick ? "crosshair" : "";
       });
       map.on("movestart", () => tip.remove());
