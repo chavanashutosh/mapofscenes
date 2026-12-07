@@ -233,13 +233,16 @@ async function main() {
     }
 
     const links = [];
-    for (const r of titleRows) for (const id of r[8] ?? []) links.push({ id, qid: r[0] });
+    for (const r of titleRows) for (const id of r[8] ?? []) links.push([id, r[0]]);
     console.log(`[bootstrap-import] Linking ${links.length} locations…`);
     for (let i = 0; i < links.length; i += 1000) {
       const chunk = links.slice(i, i + 1000);
-      for (const l of chunk) {
-        await sql`UPDATE locations SET title_qid = ${l.qid} WHERE id = ${l.id} AND title_qid IS DISTINCT FROM ${l.qid}`;
-      }
+      await sql`
+        UPDATE locations AS l
+        SET title_qid = v.qid
+        FROM (VALUES ${sql(chunk)}) AS v(id, qid)
+        WHERE l.id = v.id AND l.title_qid IS DISTINCT FROM v.qid
+      `;
     }
 
     try {
