@@ -79,6 +79,22 @@ export default function ChromeMoreMenu({ user, onNearMe, onStartTour }: Props) {
               {t("takeTour")}
             </button>
           ) : null}
+          <Link
+            href="/developers"
+            className="chrome-more-item"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+          >
+            {t("developers")}
+          </Link>
+          <a
+            href="/llms.txt"
+            className="chrome-more-item"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+          >
+            {t("llmsTxt")}
+          </a>
           {isAdmin && (
             <>
               <Link
