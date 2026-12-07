@@ -25,6 +25,15 @@
    ```
    Save and redeploy.
 
+## Sandbox product (test mode)
+
+Created in LuciaAshWedding sandbox:
+
+- Product `prod_VlcEw2zLP1oyxc` — Map of Scenes Agent Access
+- Price `price_1Uk4zrRIeSyYzgs1rL5UmujH` — €29 / month
+
+Use that `STRIPE_PRICE_ID` with a test `STRIPE_SECRET_KEY`. For production, create the same product in **live** mode and switch Dokploy to live keys + webhook.
+
 ## Smoke test
 
 1. Open `/developers` — Buy Agent Access should work (not “Stripe not configured”).
