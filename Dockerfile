@@ -29,8 +29,14 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # JSON for auth/submissions/api-keys; locations live in Postgres (DATABASE_URL).
 # Mount a persistent volume over /app/data in production.
 COPY --from=builder --chown=nextjs:nodejs /app/data ./data
+# One-shot seed into Postgres when the locations table is empty.
+COPY --from=builder /app/scripts/bootstrap-import.mjs ./scripts/bootstrap-import.mjs
+COPY --from=builder /app/node_modules/postgres ./node_modules/postgres
+COPY docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 
 USER nextjs
 EXPOSE 3000
-# Requires DATABASE_URL pointing at Postgres. Import once: npm run db:import
+# Requires DATABASE_URL pointing at Postgres. Empty DB auto-imports data/*.json on boot.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", "server.js"]

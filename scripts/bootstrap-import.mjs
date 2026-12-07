@@ -1,0 +1,261 @@
+/**
+ * Production bootstrap: if locations table is empty, load data/*.json into Postgres.
+ * Uses the `postgres` package only (copied into the runner image).
+ */
+import { readFile } from "fs/promises";
+import path from "path";
+import { fileURLToPath } from "url";
+import postgres from "postgres";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const dataDir = path.join(root, "data");
+
+async function readJson(filePath, fallback) {
+  try {
+    return JSON.parse(await readFile(filePath, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizeSearch(title, original) {
+  return [title, original]
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function rowFromLocation(loc) {
+  return {
+    id: loc.id,
+    name: loc.name ?? "",
+    title: loc.title ?? "",
+    kind: loc.kind === "series" ? "series" : "movie",
+    year: loc.year ?? null,
+    lat: Number(loc.lat),
+    lng: Number(loc.lng),
+    country: loc.country ?? "",
+    summary: loc.summary ?? "",
+    image_url: loc.imageUrl ?? loc.image_url ?? "",
+    image_credit: loc.imageCredit ?? loc.image_credit ?? null,
+    image_licence: loc.imageLicence ?? loc.image_licence ?? null,
+    poster_url: loc.posterUrl ?? loc.poster_url ?? null,
+    poster_credit: loc.posterCredit ?? loc.poster_credit ?? null,
+    poster_licence: loc.posterLicence ?? loc.poster_licence ?? null,
+    wikipedia_urls: JSON.stringify(loc.wikipediaUrls ?? loc.wikipedia_urls ?? []),
+    source_urls: JSON.stringify(loc.sourceUrls ?? loc.source_urls ?? []),
+    status: loc.status ?? "published",
+    title_qid: loc.titleQid ?? loc.title_qid ?? null,
+    submitted_by: loc.submittedBy ?? loc.submitted_by ?? null,
+    submitted_by_email: loc.submittedByEmail ?? loc.submitted_by_email ?? null,
+  };
+}
+
+async function main() {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    console.log("[bootstrap-import] DATABASE_URL missing — skip");
+    return;
+  }
+
+  const sql = postgres(url, { max: 4, idle_timeout: 20, prepare: false });
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS locations (
+        id text PRIMARY KEY,
+        name text NOT NULL,
+        title text NOT NULL,
+        kind text NOT NULL,
+        year integer,
+        lat real NOT NULL,
+        lng real NOT NULL,
+        country text NOT NULL,
+        summary text NOT NULL DEFAULT '',
+        image_url text NOT NULL DEFAULT '',
+        image_credit text,
+        image_licence text,
+        poster_url text,
+        poster_credit text,
+        poster_licence text,
+        wikipedia_urls text,
+        source_urls text,
+        status text NOT NULL DEFAULT 'published',
+        title_qid text,
+        submitted_by text,
+        submitted_by_email text,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS titles (
+        qid text PRIMARY KEY,
+        title text NOT NULL,
+        original_title text,
+        kind text NOT NULL,
+        year integer,
+        country text,
+        poster_file text,
+        sitelinks integer NOT NULL DEFAULT 0,
+        search_text text NOT NULL DEFAULT ''
+      )
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS locations_status_lat_lng_idx ON locations (status, lat, lng)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_status_country_idx ON locations (status, country)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_status_kind_idx ON locations (status, kind)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_status_year_idx ON locations (status, year)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_title_qid_idx ON locations (title_qid)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_title_idx ON locations (title)`;
+    await sql`CREATE INDEX IF NOT EXISTS locations_name_idx ON locations (name)`;
+    await sql`CREATE INDEX IF NOT EXISTS titles_search_text_idx ON titles (search_text)`;
+
+    const [{ count }] = await sql`SELECT count(*)::int AS count FROM locations`;
+    if (count > 0 && process.env.FORCE_IMPORT !== "1") {
+      console.log(`[bootstrap-import] ${count} locations already present — skip`);
+      return;
+    }
+
+    const [mainLocs, studio, titlesFile] = await Promise.all([
+      readJson(path.join(dataDir, "locations.json"), []),
+      readJson(path.join(dataDir, "studio-locations.json"), []),
+      readJson(path.join(dataDir, "titles.json"), { rows: [] }),
+    ]);
+
+    const seen = new Set();
+    const all = [];
+    for (const loc of [...mainLocs, ...studio]) {
+      if (!loc?.id || seen.has(loc.id)) continue;
+      seen.add(loc.id);
+      all.push(rowFromLocation(loc));
+    }
+
+    console.log(`[bootstrap-import] Importing ${all.length} locations…`);
+    const batchSize = 500;
+    for (let i = 0; i < all.length; i += batchSize) {
+      const batch = all.slice(i, i + batchSize);
+      await sql`
+        INSERT INTO locations ${sql(
+          batch,
+          "id",
+          "name",
+          "title",
+          "kind",
+          "year",
+          "lat",
+          "lng",
+          "country",
+          "summary",
+          "image_url",
+          "image_credit",
+          "image_licence",
+          "poster_url",
+          "poster_credit",
+          "poster_licence",
+          "wikipedia_urls",
+          "source_urls",
+          "status",
+          "title_qid",
+          "submitted_by",
+          "submitted_by_email",
+        )}
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          title = EXCLUDED.title,
+          kind = EXCLUDED.kind,
+          year = EXCLUDED.year,
+          lat = EXCLUDED.lat,
+          lng = EXCLUDED.lng,
+          country = EXCLUDED.country,
+          summary = EXCLUDED.summary,
+          image_url = EXCLUDED.image_url,
+          image_credit = EXCLUDED.image_credit,
+          image_licence = EXCLUDED.image_licence,
+          poster_url = EXCLUDED.poster_url,
+          poster_credit = EXCLUDED.poster_credit,
+          poster_licence = EXCLUDED.poster_licence,
+          wikipedia_urls = EXCLUDED.wikipedia_urls,
+          source_urls = EXCLUDED.source_urls,
+          status = EXCLUDED.status,
+          title_qid = EXCLUDED.title_qid,
+          submitted_by = EXCLUDED.submitted_by,
+          submitted_by_email = EXCLUDED.submitted_by_email,
+          updated_at = now()
+      `;
+      console.log(
+        `[bootstrap-import] locations ${Math.min(i + batchSize, all.length)} / ${all.length}`,
+      );
+    }
+
+    const titleRows = titlesFile.rows ?? [];
+    console.log(`[bootstrap-import] Importing ${titleRows.length} titles…`);
+    for (let i = 0; i < titleRows.length; i += batchSize) {
+      const batch = titleRows.slice(i, i + batchSize).map((r) => ({
+        qid: r[0],
+        title: r[1],
+        original_title: r[2] || null,
+        kind: r[3] === 1 ? "series" : "movie",
+        year: r[4] || null,
+        country: r[5] || null,
+        poster_file: r[6] || null,
+        sitelinks: r[7] || 0,
+        search_text: normalizeSearch(r[1], r[2] || ""),
+      }));
+      await sql`
+        INSERT INTO titles ${sql(
+          batch,
+          "qid",
+          "title",
+          "original_title",
+          "kind",
+          "year",
+          "country",
+          "poster_file",
+          "sitelinks",
+          "search_text",
+        )}
+        ON CONFLICT (qid) DO UPDATE SET
+          title = EXCLUDED.title,
+          original_title = EXCLUDED.original_title,
+          kind = EXCLUDED.kind,
+          year = EXCLUDED.year,
+          country = EXCLUDED.country,
+          poster_file = EXCLUDED.poster_file,
+          sitelinks = EXCLUDED.sitelinks,
+          search_text = EXCLUDED.search_text
+      `;
+      console.log(
+        `[bootstrap-import] titles ${Math.min(i + batchSize, titleRows.length)} / ${titleRows.length}`,
+      );
+    }
+
+    const links = [];
+    for (const r of titleRows) for (const id of r[8] ?? []) links.push({ id, qid: r[0] });
+    console.log(`[bootstrap-import] Linking ${links.length} locations…`);
+    for (let i = 0; i < links.length; i += 1000) {
+      const chunk = links.slice(i, i + 1000);
+      for (const l of chunk) {
+        await sql`UPDATE locations SET title_qid = ${l.qid} WHERE id = ${l.id} AND title_qid IS DISTINCT FROM ${l.qid}`;
+      }
+    }
+
+    try {
+      await sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
+      await sql`CREATE INDEX IF NOT EXISTS titles_search_text_trgm_idx ON titles USING gin (search_text gin_trgm_ops)`;
+    } catch (err) {
+      console.warn("[bootstrap-import] pg_trgm skipped:", err.message);
+    }
+
+    console.log("[bootstrap-import] Done.");
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+main().catch((err) => {
+  console.error("[bootstrap-import] failed:", err);
+  process.exitCode = 1;
+});
