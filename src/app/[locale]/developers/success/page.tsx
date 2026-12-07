@@ -1,8 +1,10 @@
-import Link from "next/link";
+import { setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import DevelopersSuccess from "@/components/DevelopersSuccess";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 
 type Props = {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ session_id?: string | string[] }>;
 };
 
@@ -11,10 +13,13 @@ export const metadata = {
   description: "Your Map of Scenes Agent API key.",
 };
 
-export default async function DevelopersSuccessPage({ searchParams }: Props) {
-  const params = await searchParams;
+export default async function DevelopersSuccessPage({ params, searchParams }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
+  const sp = await searchParams;
   const sessionId =
-    typeof params.session_id === "string" ? params.session_id : null;
+    typeof sp.session_id === "string" ? sp.session_id : null;
 
   return (
     <div className="detail-page developers-page">

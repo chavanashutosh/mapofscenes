@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 type Props = {
@@ -15,6 +16,7 @@ type Payload = {
 };
 
 export default function DevelopersSuccess({ sessionId }: Props) {
+  const t = useTranslations("Developers");
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -39,7 +41,7 @@ export default function DevelopersSuccess({ sessionId }: Props) {
   }, [sessionId]);
 
   if (loading) {
-    return <p className="form-hint">Issuing your API key…</p>;
+    return <p className="form-hint">{t("issuingKey")}</p>;
   }
 
   if (data?.error) {

@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import {
   useCallback,
   useDeferredValue,
@@ -14,6 +15,7 @@ import ChromeMoreMenu from "@/components/ChromeMoreMenu";
 import { IconCrosshair, IconList, IconMap, IconPlus, IconChevron } from "@/components/Icons";
 import LocationList from "@/components/LocationList";
 import LocationPanel from "@/components/LocationPanel";
+import MapLoadingStatus from "@/components/MapLoadingStatus";
 import type { MapInsets } from "@/components/MapView";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import SearchBox, {
@@ -27,7 +29,6 @@ import {
   filterLocations,
   groupByFilm,
   groupByPlace,
-  groupRangeLabel,
   sortFilmGroups,
   sortPlaceGroups,
   type BrowseMode,
@@ -38,6 +39,7 @@ import {
   PAGE_SIZE,
   pageCount,
   pageSlice,
+  rangeBounds,
   uniqueCountries,
   type SortOption,
   type ViewMode,
@@ -47,12 +49,7 @@ import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
-  loading: () => (
-    <div className="map-canvas map-loading" role="status">
-      <span className="map-status-reel" aria-hidden />
-      <span>Developing the map…</span>
-    </div>
-  ),
+  loading: () => <MapLoadingStatus />,
 });
 
 type Props = {
@@ -85,6 +82,10 @@ function robustBounds(locations: FilmLocation[]): Bounds | null {
 }
 
 export default function FilmMapApp({ locations, user, initialLocationId = null }: Props) {
+  const tChrome = useTranslations("Chrome");
+  const tList = useTranslations("List");
+  const tLocation = useTranslations("Location");
+
   const initialLocation = initialLocationId
     ? locations.find((l) => l.id === initialLocationId) ?? null
     : null;
@@ -207,7 +208,11 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
   const safePage = Math.min(page, totalPages);
   const filmGroups = useMemo(() => pageSlice(filmGroupsAll, safePage, PAGE_SIZE), [filmGroupsAll, safePage]);
   const placeGroups = useMemo(() => pageSlice(placeGroupsAll, safePage, PAGE_SIZE), [placeGroupsAll, safePage]);
-  const showing = groupRangeLabel(groupsTotal, safePage, browseMode === "films" ? "titles" : "places", PAGE_SIZE);
+
+  const { start, end } = rangeBounds(groupsTotal, safePage, PAGE_SIZE);
+  const showing = groupsTotal === 0
+    ? tList("zeroLocations")
+    : tList("showingRange", { start, end, total: groupsTotal });
 
   // ---- Selection ----------------------------------------------------------
   const selectedFilm = selectedFilmKey ? filmGroupByKey.get(selectedFilmKey) ?? null : null;
@@ -431,10 +436,10 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
 
   const handleNearMe = () => {
     if (!navigator.geolocation) {
-      setToast("Location isn’t available in this browser.");
+      setToast(tChrome("toastUnavailable"));
       return;
     }
-    setToast("Finding you…");
+    setToast(tChrome("toastFinding"));
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setToast(null);
@@ -452,7 +457,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           status: "published",
         });
       },
-      () => setToast("Couldn’t get your location. Check browser permissions."),
+      () => setToast(tChrome("toastDenied")),
       { timeout: 10000 },
     );
   };
@@ -487,22 +492,25 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         <div className="chrome-actions">
           <button type="button" className="ghost-btn icon-label desktop-only" onClick={handleNearMe}>
             <IconCrosshair size={16} />
-            <span>Near me</span>
+            <span>{tChrome("nearMe")}</span>
           </button>
           {user?.role === "admin" && (
             <>
               <Link href="/admin" className="ghost-btn desktop-only">
-                Admin
+                {tChrome("admin")}
               </Link>
               <Link href="/audit" className="ghost-btn desktop-only wide-only">
-                Audit
+                {tChrome("audit")}
               </Link>
             </>
           )}
           <ChromeMoreMenu user={user} onNearMe={handleNearMe} />
-          <Link href={user ? "/contribute" : "/login?next=/contribute"} className="solid-btn icon-label">
+          <Link
+            href={user ? "/contribute" : "/login?next=/contribute"}
+            className="solid-btn icon-label"
+          >
             <IconPlus size={16} />
-            <span className="contribute-label">Contribute</span>
+            <span className="contribute-label">{tChrome("contribute")}</span>
           </Link>
         </div>
       </header>
@@ -520,22 +528,22 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         />
         <div className="map-vignette" aria-hidden />
 
-        <div className="map-legend" aria-label="Legend">
+        <div className="map-legend" aria-label={tChrome("legend")}>
           <span>
-            <span className="kind-dot kind-movie" aria-hidden /> Film
+            <span className="kind-dot kind-movie" aria-hidden /> {tList("kindFilm")}
           </span>
           <span>
-            <span className="kind-dot kind-series" aria-hidden /> Series
+            <span className="kind-dot kind-series" aria-hidden /> {tList("kindSeries")}
           </span>
           <span className="map-legend-count">{filteredLocations.length.toLocaleString()} on map</span>
         </div>
 
         {filteredLocations.length === 0 && (
           <div className="map-empty" role="status">
-            <p className="map-empty-title">No locations in frame</p>
-            <p>Try a broader search or reset your filters.</p>
+            <p className="map-empty-title">{tChrome("emptyInFrameTitle")}</p>
+            <p>{tChrome("emptyInFrameBody")}</p>
             <button type="button" className="solid-btn" onClick={handleClearFilters}>
-              Reset filters
+              {tList("clearFilters")}
             </button>
           </div>
         )}
@@ -544,7 +552,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           <button
             type="button"
             className="sidebar-scrim"
-            aria-label="Close list"
+            aria-label={tChrome("closeList")}
             onClick={() => setListOpen(false)}
           />
         )}
@@ -552,7 +560,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         <div
           id="locations-sidebar"
           className={`sidebar ${listOpen ? "is-open" : ""}`}
-          aria-label="Browse locations"
+          aria-label={tChrome("browseLocations")}
           role="region"
         >
           <div className="sidebar-handle" aria-hidden />
@@ -602,7 +610,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           className="sidebar-toggle desktop-only"
           aria-controls="locations-sidebar"
           aria-expanded={!sidebarHidden}
-          aria-label={sidebarHidden ? "Show list" : "Hide list"}
+          aria-label={sidebarHidden ? tChrome("showList") : tChrome("hideList")}
           onClick={() => setSidebarHidden((v) => !v)}
         >
           <IconChevron size={16} />
@@ -620,9 +628,13 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
             }}
           >
             {listOpen ? <IconMap size={17} /> : <IconList size={17} />}
-            <span>{listOpen ? "Map" : `List · ${filteredLocations.length.toLocaleString()}`}</span>
+            <span>
+              {listOpen
+                ? tLocation("map")
+                : `${tList("viewList")} · ${filteredLocations.length.toLocaleString()}`}
+            </span>
           </button>
-          <button type="button" className="dock-btn dock-btn-icon" onClick={handleNearMe} aria-label="Near me">
+          <button type="button" className="dock-btn dock-btn-icon" onClick={handleNearMe} aria-label={tChrome("nearMe")}>
             <IconCrosshair size={17} />
           </button>
         </div>

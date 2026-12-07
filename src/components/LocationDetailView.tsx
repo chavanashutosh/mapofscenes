@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useState } from "react";
 import { IconArrowLeft, IconMap } from "@/components/Icons";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
@@ -52,6 +53,9 @@ function DetailImage({
 }
 
 export default function LocationDetailView({ location, citation }: Props) {
+  const tLocation = useTranslations("Location");
+  const tList = useTranslations("List");
+  const tAuth = useTranslations("Auth");
   const hasPoster = Boolean(location.posterUrl?.trim());
 
   return (
@@ -60,7 +64,7 @@ export default function LocationDetailView({ location, citation }: Props) {
         <MapOfScenesLogo />
         <div className="detail-header-actions">
           <Link href="/" className="back-link">
-            <IconArrowLeft size={16} /> Back to map
+            <IconArrowLeft size={16} /> {tAuth("backToMap").replace("← ", "")}
           </Link>
           <Link href="/contribute" className="solid-btn">
             Contribute
@@ -70,7 +74,7 @@ export default function LocationDetailView({ location, citation }: Props) {
 
       <main className="detail-main">
         <p className="panel-eyebrow">
-          {location.kind === "series" ? "Series" : "Film"}
+          {location.kind === "series" ? tList("kindSeries") : tList("kindFilm")}
           {location.year ? ` · ${location.year}` : ""}
         </p>
         <h1 className="detail-title">{location.title}</h1>
@@ -79,22 +83,22 @@ export default function LocationDetailView({ location, citation }: Props) {
           <span className="panel-country"> · {location.country}</span>
         </p>
 
-        <section className="citation-block" aria-label="How to cite">
-          <h2 className="citation-heading">How to cite</h2>
+        <section className="citation-block" aria-label={tLocation("howToCite")}>
+          <h2 className="citation-heading">{tLocation("howToCite")}</h2>
           <p className="citation-sentence">{citation.sentence}</p>
           <p className="citation-meta">
-            Canonical:{" "}
+            {tLocation("canonical")}:{" "}
             <a href={citation.canonicalUrl}>{citation.canonicalUrl}</a>
           </p>
           <div className="citation-actions">
             <a href={citation.markdownUrl} className="ghost-btn">
-              Markdown
+              {tLocation("markdown")}
             </a>
             <a href={citation.llmsUrl} className="ghost-btn">
-              llms.txt
+              {tLocation("llmsTxt")}
             </a>
             <Link href="/developers" className="ghost-btn">
-              Agent API
+              {tLocation("agentApi")}
             </Link>
           </div>
         </section>
@@ -107,7 +111,7 @@ export default function LocationDetailView({ location, citation }: Props) {
               className="detail-photo"
             />
             <figcaption className="panel-credit">
-              <span className="panel-credit-label">Location photo</span>
+              <span className="panel-credit-label">{tLocation("locationPhoto")}</span>
               {location.imageCredit ? ` by ${location.imageCredit}` : ""}
               {location.imageLicence ? ` · ${location.imageLicence}` : ""}
             </figcaption>
@@ -121,7 +125,7 @@ export default function LocationDetailView({ location, citation }: Props) {
                 className="detail-poster"
               />
               <figcaption className="panel-credit panel-credit-poster">
-                <span className="panel-credit-label">Poster</span>
+                <span className="panel-credit-label">{tLocation("poster")}</span>
                 {location.posterCredit ? ` · ${location.posterCredit}` : ""}
                 {location.posterLicence
                   ? ` — ${location.posterLicence}`
@@ -135,7 +139,7 @@ export default function LocationDetailView({ location, citation }: Props) {
 
         <div className="detail-links">
           <Link href={`/?loc=${encodeURIComponent(location.id)}`} className="ghost-btn">
-            <IconMap size={15} /> Open in explorer
+            <IconMap size={15} /> {tLocation("openInExplorer")}
           </Link>
           {getWikipediaUrls(location).map((url, index) => (
             <a
@@ -156,13 +160,13 @@ export default function LocationDetailView({ location, citation }: Props) {
               rel="noopener noreferrer"
               className="ghost-btn"
             >
-              {index === 0 ? "Other source" : `Source ${index + 1}`}
+              {index === 0 ? tLocation("otherSource") : `Source ${index + 1}`}
             </a>
           ))}
         </div>
 
-        <section className="detail-map-section" aria-label="Map">
-          <h2 className="detail-map-heading">On the map</h2>
+        <section className="detail-map-section" aria-label={tLocation("map")}>
+          <h2 className="detail-map-heading">{tLocation("onTheMap")}</h2>
           <p className="form-hint">
             {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
           </p>

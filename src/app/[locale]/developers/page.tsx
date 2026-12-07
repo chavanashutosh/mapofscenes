@@ -1,17 +1,29 @@
-import Link from "next/link";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import DevelopersCheckout from "@/components/DevelopersCheckout";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import { RATE_LIMIT_PER_HOUR, getFreeSampleSize } from "@/lib/api-keys";
 import { absoluteUrl } from "@/lib/site";
 import { isStripeConfigured } from "@/lib/stripe";
 
-export const metadata = {
-  title: "Developers — Agent API",
-  description:
-    "Paid Agent API for structured Map of Scenes location data. Cite canonical pages; bulk JSON requires an API key. No ads.",
+type Props = {
+  params: Promise<{ locale: string }>;
 };
 
-export default function DevelopersPage() {
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Meta" });
+  return {
+    title: t("developersTitle"),
+    description: t("developersDescription"),
+  };
+}
+
+export default async function DevelopersPage({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
+  const t = await getTranslations({ locale, namespace: "Developers" });
   const sampleSize = getFreeSampleSize();
   const stripeReady = isStripeConfigured();
 
@@ -21,7 +33,7 @@ export default function DevelopersPage() {
         <MapOfScenesLogo />
         <div className="detail-header-actions">
           <Link href="/" className="back-link">
-            Back to map
+            {t("backToMap")}
           </Link>
           <a href="/llms.txt" className="ghost-btn">
             llms.txt
@@ -30,49 +42,41 @@ export default function DevelopersPage() {
       </header>
 
       <main className="detail-main developers-main">
-        <p className="panel-eyebrow">Agent access</p>
-        <h1 className="detail-title">Developers</h1>
-        <p className="detail-summary">
-          Map of Scenes is built to be cited by agents. Public HTML and Markdown
-          pages are the canonical sources. Structured bulk JSON is a paid Agent
-          API — no display ads. AI crawlers fetching pages may also be billed via
-          Cloudflare Pay Per Crawl later, once Cloudflare billing is enabled.
-        </p>
+        <p className="panel-eyebrow">{t("eyebrow")}</p>
+        <h1 className="detail-title">{t("title")}</h1>
+        <p className="detail-summary">{t("summary")}</p>
 
         <section className="developers-section">
-          <h2 className="detail-map-heading">Cite first</h2>
+          <h2 className="detail-map-heading">{t("citeFirst")}</h2>
           <ul className="developers-list">
             <li>
-              Canonical page:{" "}
+              {t("canonicalPage")}{" "}
               <code>{absoluteUrl("/locations/{id}")}</code>
             </li>
             <li>
-              Markdown mirror:{" "}
+              {t("markdownMirror")}{" "}
               <code>{absoluteUrl("/locations/{id}.md")}</code>
             </li>
             <li>
-              Discovery index: <a href="/llms.txt">/llms.txt</a>
+              {t("discoveryIndex")} <a href="/llms.txt">/llms.txt</a>
             </li>
             <li>
-              Sitemap: <a href="/sitemap.xml">/sitemap.xml</a>
+              {t("sitemap")} <a href="/sitemap.xml">/sitemap.xml</a>
             </li>
           </ul>
         </section>
 
         <section className="developers-section">
-          <h2 className="detail-map-heading">Free sample API</h2>
+          <h2 className="detail-map-heading">{t("freeSample")}</h2>
           <p className="form-hint">
-            <code>GET /api/locations</code> returns up to {sampleSize} published
-            locations without a key. Full export requires Agent Access.
+            {t("freeSampleBody", { sampleSize })}
           </p>
         </section>
 
         <section className="developers-section">
-          <h2 className="detail-map-heading">Agent API</h2>
+          <h2 className="detail-map-heading">{t("agentApi")}</h2>
           <p className="form-hint">
-            Authenticate with{" "}
-            <code>Authorization: Bearer ra_…</code>. Soft limit:{" "}
-            {RATE_LIMIT_PER_HOUR} requests / hour / key.
+            {t("agentApiBody", { limit: RATE_LIMIT_PER_HOUR })}
           </p>
           <pre className="developers-code">{`GET ${absoluteUrl("/api/v1/locations")}
 GET ${absoluteUrl("/api/v1/locations/{id}")}`}</pre>

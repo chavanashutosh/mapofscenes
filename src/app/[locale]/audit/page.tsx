@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { Link, redirect } from "@/i18n/navigation";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { findDuplicateClusters } from "@/lib/duplicates";
@@ -12,11 +12,18 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AuditPage() {
+type Props = {
+  params: Promise<{ locale: string }>;
+};
+
+export default async function AuditPage({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/audit");
+  if (!user) redirect({ href: "/login?next=/audit", locale });
   const admin = await requireAdmin();
-  if (!admin) redirect("/");
+  if (!admin) redirect({ href: "/", locale });
 
   const locations = await getPublishedLocations();
   const missingPhoto = locations.filter((loc) => !hasLocationPhoto(loc));

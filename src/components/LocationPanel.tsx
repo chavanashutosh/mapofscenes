@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   IconArrowOut,
@@ -98,10 +99,11 @@ function Poster({ src, title }: { src?: string; title: string }) {
 }
 
 function KindTag({ kind, year, extra }: { kind: LocationKind; year?: number; extra?: string }) {
+  const t = useTranslations("List");
   return (
     <p className={`panel-eyebrow kind-${kind}`}>
       {kind === "series" ? <IconTv size={14} /> : <IconFilm size={14} />}
-      <span>{kind === "series" ? "Series" : "Film"}</span>
+      <span>{kind === "series" ? t("kindSeries") : t("kindFilm")}</span>
       {year ? <span className="panel-eyebrow-dim">{year}</span> : null}
       {extra ? <span className="panel-eyebrow-dim">{extra}</span> : null}
     </p>
@@ -176,6 +178,8 @@ export default function LocationPanel({
   onClose,
   onSelectLocation,
 }: Props) {
+  const tLocation = useTranslations("Location");
+  const tList = useTranslations("List");
   const panelRef = useRef<HTMLElement | null>(null);
   const [expanded, setExpanded] = useState(false);
   const open = Boolean(location || filmGroup || placeGroup);
@@ -212,7 +216,7 @@ export default function LocationPanel({
       >
         <span aria-hidden />
       </button>
-      <button type="button" className="panel-close" onClick={onClose} aria-label="Close details">
+      <button type="button" className="panel-close" onClick={onClose} aria-label={tLocation("closeDetails")}>
         <IconClose size={18} />
       </button>
       <div className="panel-scroll">{content}</div>
@@ -287,12 +291,12 @@ export default function LocationPanel({
 
           <footer className="panel-credits">
             <p>
-              <span className="panel-credit-label">Photo</span>
+              <span className="panel-credit-label">{tLocation("photo")}</span>
               {photoCredit || "Credit unavailable"}
             </p>
             {hasPoster && (
               <p>
-                <span className="panel-credit-label">Poster</span>
+                <span className="panel-credit-label">{tLocation("poster")}</span>
                 {[location.posterCredit, location.posterLicence].filter(Boolean).join(" · ") ||
                   "Artwork may be © the studio; shown for identification only"}
               </p>
@@ -319,9 +323,9 @@ export default function LocationPanel({
             </div>
           </div>
           <p className="panel-summary">
-            Filmed at {filmGroup.locations.length} location{filmGroup.locations.length === 1 ? "" : "s"}
+            {tList("locationsCount", { count: filmGroup.locations.length })}
             {countries.length ? ` across ${countries.slice(0, 3).join(", ")}${countries.length > 3 ? ` and ${countries.length - 3} more` : ""}` : ""}.
-            Pick one to see the spot.
+            {" "}Pick one to see the spot.
           </p>
           <RelatedList
             label="Filming locations"
@@ -343,9 +347,9 @@ export default function LocationPanel({
         <div className="panel-body">
           <p className="panel-eyebrow">
             <IconPin size={14} />
-            <span>Place</span>
+            <span>{tLocation("place")}</span>
             <span className="panel-eyebrow-dim">
-              {placeGroup.locations.length} title{placeGroup.locations.length === 1 ? "" : "s"}
+              {tList("titlesCount", { count: placeGroup.locations.length })}
             </span>
           </p>
           <h2 className="panel-title">{placeGroup.name}</h2>
@@ -362,7 +366,7 @@ export default function LocationPanel({
             items={placeGroup.locations}
             render={(l) => ({
               title: l.title,
-              meta: `${l.kind === "series" ? "Series" : "Film"}${l.year ? ` · ${l.year}` : ""}`,
+              meta: `${l.kind === "series" ? tList("kindSeries") : tList("kindFilm")}${l.year ? ` · ${l.year}` : ""}`,
             })}
             onSelect={onSelectLocation}
           />

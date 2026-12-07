@@ -27,18 +27,18 @@ export function matchesMediaFilter(loc: FilmLocation, filter: MediaFilter): bool
   }
 }
 
-export function mediaBadges(loc: FilmLocation): { key: string; label: string }[] {
-  const badges: { key: string; label: string }[] = [];
-  if (!hasLocationPhoto(loc)) badges.push({ key: "no-photo", label: "No photo" });
-  if (!hasPoster(loc)) badges.push({ key: "no-poster", label: "No poster" });
+export function mediaBadges(loc: FilmLocation): { key: string; labelKey: string }[] {
+  const badges: { key: string; labelKey: string }[] = [];
+  if (!hasLocationPhoto(loc)) badges.push({ key: "no-photo", labelKey: "badgeNoPhoto" });
+  if (!hasPoster(loc)) badges.push({ key: "no-poster", labelKey: "badgeNoPoster" });
   return badges;
 }
 
-export const MEDIA_FILTER_OPTIONS: { value: MediaFilter; label: string }[] = [
-  { value: "all", label: "All media" },
-  { value: "missing-photo", label: "Missing photo" },
-  { value: "missing-poster", label: "Missing poster" },
-  { value: "complete", label: "Complete media" },
+export const MEDIA_FILTER_OPTIONS: { value: MediaFilter; labelKey: string }[] = [
+  { value: "all", labelKey: "mediaAll" },
+  { value: "missing-photo", labelKey: "mediaMissingPhoto" },
+  { value: "missing-poster", labelKey: "mediaMissingPoster" },
+  { value: "complete", labelKey: "mediaComplete" },
 ];
 
 /**

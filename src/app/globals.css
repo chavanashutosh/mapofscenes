@@ -3129,3 +3129,40 @@ kbd {
     transition-duration: 1ms !important;
   }
 }
+
+/* ---- Language switcher -------------------------------------------------- */
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.language-switcher select {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border, rgba(255 255 255 / 0.12));
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1;
+  padding: 4px 24px 4px 8px;
+  /* chevron via background-image */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+}
+.language-switcher select:hover {
+  border-color: var(--border-hover, rgba(255 255 255 / 0.24));
+}
+.language-switcher select:focus-visible {
+  outline: 2px solid var(--accent, #f2a541);
+  outline-offset: 2px;
+}
+/* Compact variant inside chrome-more-menu */
+.chrome-more-item.language-switcher {
+  padding: 6px 14px;
+}
+.chrome-more-item.language-switcher select {
+  width: 100%;
+}

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import type { FilmLocation, PublicUser } from "@/lib/types";
@@ -17,6 +17,8 @@ export default function AdminPanel({
   initialSubmissions,
   initialUsers,
 }: Props) {
+  const t = useTranslations("Admin");
+  const tChrome = useTranslations("Chrome");
   const router = useRouter();
   const [submissions, setSubmissions] = useState(initialSubmissions);
   const [users, setUsers] = useState(initialUsers);
@@ -75,19 +77,19 @@ export default function AdminPanel({
         <MapOfScenesLogo />
         <div className="admin-header-actions">
           <Link href="/" className="back-link">
-            ← Map
+            ← {tChrome("account").replace("Account", "Map")}
           </Link>
           <Link href="/audit" className="ghost-btn">
-            Audit
+            {tChrome("audit")}
           </Link>
           <Link href="/contribute" className="solid-btn">
-            Contribute
+            {tChrome("contribute")}
           </Link>
         </div>
       </header>
 
       <main className="admin-main">
-        <h1 className="admin-title">Admin</h1>
+        <h1 className="admin-title">{t("title")}</h1>
         <p className="admin-lede">
           Signed in as {admin.name} ({admin.email}). Review pending contributions and
           manage users.
@@ -96,10 +98,10 @@ export default function AdminPanel({
         {message && <p className="form-status is-ok">{message}</p>}
 
         <section className="admin-section">
-          <p className="audit-eyebrow">Moderation</p>
+          <p className="audit-eyebrow">{t("moderation")}</p>
           <h2>Pending submissions ({submissions.length})</h2>
           {submissions.length === 0 ? (
-            <p className="audit-empty">No pending submissions.</p>
+            <p className="audit-empty">{t("noPending")}</p>
           ) : (
             <ul className="admin-card-list">
               {submissions.map((sub) => (
@@ -125,7 +127,7 @@ export default function AdminPanel({
                       disabled={busyId === sub.id}
                       onClick={() => approve(sub.id)}
                     >
-                      Approve
+                      {t("approve")}
                     </button>
                     <button
                       type="button"
@@ -133,7 +135,7 @@ export default function AdminPanel({
                       disabled={busyId === sub.id}
                       onClick={() => reject(sub.id)}
                     >
-                      Reject
+                      {t("reject")}
                     </button>
                   </div>
                 </li>
@@ -143,7 +145,7 @@ export default function AdminPanel({
         </section>
 
         <section className="admin-section">
-          <p className="audit-eyebrow">Accounts</p>
+          <p className="audit-eyebrow">{t("accounts")}</p>
           <h2>Users ({users.length})</h2>
           <ul className="admin-card-list">
             {users.map((user) => {

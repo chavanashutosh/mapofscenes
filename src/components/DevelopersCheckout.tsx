@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 type Props = {
@@ -7,6 +8,7 @@ type Props = {
 };
 
 export default function DevelopersCheckout({ stripeReady }: Props) {
+  const t = useTranslations("Developers");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +39,7 @@ export default function DevelopersCheckout({ stripeReady }: Props) {
   if (!stripeReady) {
     return (
       <p className="form-hint">
-        Stripe is not configured yet. Set{" "}
-        <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_PRICE_ID</code>, and{" "}
-        <code>STRIPE_WEBHOOK_SECRET</code> to enable checkout.
+        {t("stripeMissing")}
       </p>
     );
   }
@@ -55,13 +55,13 @@ export default function DevelopersCheckout({ stripeReady }: Props) {
           type="email"
           required
           className="form-input"
-          placeholder="agents@example.com"
+          placeholder={t("emailPlaceholder")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={busy}
         />
         <button type="submit" className="solid-btn" disabled={busy}>
-          {busy ? "Redirecting…" : "Get Agent API access"}
+          {busy ? t("buying") : t("buyAccess")}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}

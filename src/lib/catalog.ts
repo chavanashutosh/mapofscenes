@@ -27,9 +27,9 @@ export type PlaceGroup = {
   locations: FilmLocation[];
 };
 
-export const BROWSE_OPTIONS: { value: BrowseMode; label: string }[] = [
-  { value: "films", label: "Films" },
-  { value: "places", label: "Places" },
+export const BROWSE_OPTIONS: { value: BrowseMode; labelKey: string }[] = [
+  { value: "films", labelKey: "titles" },
+  { value: "places", labelKey: "places" },
 ];
 
 function compareText(a: string, b: string) {

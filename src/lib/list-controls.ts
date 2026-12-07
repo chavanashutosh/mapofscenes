@@ -11,18 +11,18 @@ export type ViewMode = "list" | "tiles" | "compact";
 
 export const PAGE_SIZE = 10;
 
-export const VIEW_OPTIONS: { value: ViewMode; label: string }[] = [
-  { value: "list", label: "List" },
-  { value: "tiles", label: "Grid" },
-  { value: "compact", label: "Card" },
+export const VIEW_OPTIONS: { value: ViewMode; labelKey: string }[] = [
+  { value: "list", labelKey: "viewList" },
+  { value: "tiles", labelKey: "viewTiles" },
+  { value: "compact", labelKey: "viewCompact" },
 ];
 
-export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "title-asc", label: "Title A–Z" },
-  { value: "title-desc", label: "Title Z–A" },
-  { value: "year-newest", label: "Year newest" },
-  { value: "year-oldest", label: "Year oldest" },
-  { value: "country-asc", label: "Country A–Z" },
+export const SORT_OPTIONS: { value: SortOption; labelKey: string }[] = [
+  { value: "title-asc", labelKey: "sortTitleAsc" },
+  { value: "title-desc", labelKey: "sortTitleDesc" },
+  { value: "year-newest", labelKey: "sortYearNewest" },
+  { value: "year-oldest", labelKey: "sortYearOldest" },
+  { value: "country-asc", labelKey: "sortCountryAsc" },
 ];
 
 function compareText(a: string, b: string) {
@@ -68,9 +68,13 @@ export function pageCount(total: number, pageSize = PAGE_SIZE): number {
   return Math.max(1, Math.ceil(total / pageSize) || 1);
 }
 
-export function rangeLabel(total: number, page: number, pageSize = PAGE_SIZE): string {
-  if (total === 0) return "0 locations";
+export function rangeBounds(
+  total: number,
+  page: number,
+  pageSize = PAGE_SIZE,
+): { start: number; end: number; total: number } {
+  if (total === 0) return { start: 0, end: 0, total: 0 };
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
-  return `Showing ${start}–${end} of ${total}`;
+  return { start, end, total };
 }

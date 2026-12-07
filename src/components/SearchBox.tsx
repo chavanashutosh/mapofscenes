@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   useEffect,
   useId,
@@ -82,6 +83,8 @@ export default function SearchBox({
   countries,
   matchCount,
 }: Props) {
+  const tSearch = useTranslations("Search");
+  const tList = useTranslations("List");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
@@ -200,7 +203,7 @@ export default function SearchBox({
   return (
     <div className={`search ${showList ? "is-open" : ""}`} ref={rootRef}>
       <label className="sr-only" htmlFor="location-search">
-        Search titles, places and countries
+        {tSearch("placeholder")}
       </label>
       <span className="search-icon" aria-hidden>
         <IconSearch size={17} />
@@ -216,7 +219,7 @@ export default function SearchBox({
         aria-activedescendant={showList && options.length ? `${listId}-${activeIndex}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Search 4,000+ films & series, places, countries"
+        placeholder={tSearch("placeholder")}
         value={query}
         onChange={(e) => {
           onQueryChange(e.target.value);
@@ -231,7 +234,7 @@ export default function SearchBox({
         <button
           type="button"
           className="search-clear"
-          aria-label="Clear search"
+          aria-label={tSearch("clear")}
           onClick={() => {
             onQueryChange("");
             inputRef.current?.focus();
@@ -247,9 +250,9 @@ export default function SearchBox({
 
       {showList && (
         <div className="search-pop">
-          <ul id={listId} role="listbox" aria-label="Search suggestions" className="search-list">
+          <ul id={listId} role="listbox" aria-label={tSearch("suggestions")} className="search-list">
             {results.titles.length > 0 && (
-              <li role="presentation" className="search-group">Titles</li>
+              <li role="presentation" className="search-group">{tSearch("titles")}</li>
             )}
             {results.titles.map((group, n) =>
               renderOption(
@@ -277,16 +280,15 @@ export default function SearchBox({
                     </span>
                     <span className="search-meta">
                       <span className={`kind-dot kind-${group.kind}`} aria-hidden />
-                      {group.kind === "series" ? "Series" : "Film"}
-                      {group.year ? ` · ${group.year}` : ""} · {group.locations.length}{" "}
-                      {group.locations.length === 1 ? "location" : "locations"}
+                      {group.kind === "series" ? tList("kindSeries") : tList("kindFilm")}
+                      {group.year ? ` · ${group.year}` : ""} · {tList("locationsCount", { count: group.locations.length })}
                     </span>
                   </span>
                 </>,
               ),
             )}
             {results.places.length > 0 && (
-              <li role="presentation" className="search-group">Places</li>
+              <li role="presentation" className="search-group">{tSearch("places")}</li>
             )}
             {results.places.map((place, n) =>
               renderOption(
@@ -304,14 +306,14 @@ export default function SearchBox({
                       {place.country ? `${place.country} · ` : ""}
                       {place.locations.length === 1
                         ? place.locations[0].title
-                        : `${place.locations.length} titles filmed here`}
+                        : tList("titlesCount", { count: place.locations.length })}
                     </span>
                   </span>
                 </>,
               ),
             )}
             {results.countries.length > 0 && (
-              <li role="presentation" className="search-group">Countries</li>
+              <li role="presentation" className="search-group">{tSearch("countries")}</li>
             )}
             {results.countries.map((c, n) =>
               renderOption(
@@ -326,7 +328,7 @@ export default function SearchBox({
                       <Highlight text={c.country} q={q} />
                     </span>
                     <span className="search-meta">
-                      {c.count.toLocaleString()} locations · filter the map
+                      {tList("locationsCount", { count: c.count })} · filter the map
                     </span>
                   </span>
                 </>,
@@ -334,7 +336,7 @@ export default function SearchBox({
             )}
             {options.length === 0 && (
               <li role="presentation" className="search-empty">
-                No titles, places or countries match “{query.trim()}”.
+                No titles, places or countries match &ldquo;{query.trim()}&rdquo;.
               </li>
             )}
           </ul>

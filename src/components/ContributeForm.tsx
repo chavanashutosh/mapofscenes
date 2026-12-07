@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useState, type FormEvent } from "react";
 import { IconArrowLeft, IconFilm, IconImageOff, IconPin, IconPlus, IconTv } from "@/components/Icons";
 import AuthNav from "@/components/AuthNav";
@@ -55,6 +56,7 @@ type Props = {
 };
 
 export default function ContributeForm({ user }: Props) {
+  const t = useTranslations("Contribute");
   const [form, setForm] = useState<FormState>(initial);
   const [status, setStatus] = useState<"idle" | "saving" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -129,16 +131,16 @@ export default function ContributeForm({ user }: Props) {
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setStatus("error");
-        setMessage(data.error || "Could not save submission.");
+        setMessage(data.error || t("error"));
         return;
       }
 
       setStatus("done");
-      setMessage("Thanks — your location is pending review.");
+      setMessage(t("success"));
       setForm(initial);
     } catch {
       setStatus("error");
-      setMessage("Network error. Try again.");
+      setMessage(t("error"));
     }
   };
 
@@ -191,9 +193,9 @@ export default function ContributeForm({ user }: Props) {
       </header>
 
       <div className="contribute-intro">
-        <p className="eyebrow">Community submissions</p>
+        <p className="eyebrow">{t("eyebrow")}</p>
         <h1 className="contribute-title">
-          Put a scene <em>on the map</em>
+          {t.rich("title", { em: (chunks) => <em>{chunks}</em> })}
         </h1>
         <p className="contribute-lede">
           Drop a pin, add a location photo URL (required), and tell us what was filmed
@@ -209,23 +211,23 @@ export default function ContributeForm({ user }: Props) {
               <span className="form-step">01</span> The production
             </legend>
             <label>
-              Film or series title
+              {t("filmTitle")}
               <input
                 required
-                placeholder="e.g. The Grand Budapest Hotel"
+                placeholder={t("titlePlaceholder")}
                 value={form.title}
                 onChange={(e) => update("title", e.target.value)}
               />
             </label>
 
             <div className="form-row">
-              <div className="kind-picker" role="radiogroup" aria-label="Type">
-                <span className="field-label">Type</span>
+              <div className="kind-picker" role="radiogroup" aria-label={t("type")}>
+                <span className="field-label">{t("type")}</span>
                 <div className="segmented">
                   {(
                     [
-                      ["movie", "Movie", <IconFilm key="m" size={15} />],
-                      ["series", "Series", <IconTv key="s" size={15} />],
+                      ["movie", t("film"), <IconFilm key="m" size={15} />],
+                      ["series", t("series"), <IconTv key="s" size={15} />],
                     ] as const
                   ).map(([value, label, icon]) => (
                     <button
@@ -243,12 +245,12 @@ export default function ContributeForm({ user }: Props) {
                 </div>
               </div>
               <label>
-                Year
+                {t("year")}
                 <input
                   type="number"
                   min={1888}
                   max={2100}
-                  placeholder="2014"
+                  placeholder={t("yearPlaceholder")}
                   value={form.year}
                   onChange={(e) => update("year", e.target.value)}
                 />
@@ -256,12 +258,12 @@ export default function ContributeForm({ user }: Props) {
             </div>
 
             <label>
-              Short summary
+              {t("summary")}
               <textarea
                 required
                 maxLength={600}
                 rows={4}
-                placeholder="Which scene was shot here, and what does the place look like today?"
+                placeholder={t("summaryPlaceholder")}
                 value={form.summary}
                 onChange={(e) => update("summary", e.target.value)}
               />
@@ -275,19 +277,19 @@ export default function ContributeForm({ user }: Props) {
             </legend>
             <div className="form-row">
               <label>
-                Location name
+                {t("placeName")}
                 <input
                   required
-                  placeholder="e.g. Görlitzer Warenhaus"
+                  placeholder={t("placePlaceholder")}
                   value={form.name}
                   onChange={(e) => update("name", e.target.value)}
                 />
               </label>
               <label>
-                Country
+                {t("country")}
                 <input
                   required
-                  placeholder="e.g. Germany"
+                  placeholder={t("countryPlaceholder")}
                   value={form.country}
                   onChange={(e) => update("country", e.target.value)}
                 />
@@ -296,21 +298,21 @@ export default function ContributeForm({ user }: Props) {
 
             <div className={`form-row coords-row ${pick ? "is-pinned" : ""}`}>
               <label>
-                Latitude
+                {t("latitude")}
                 <input
                   required
                   inputMode="decimal"
-                  placeholder="51.15"
+                  placeholder={t("latPlaceholder")}
                   value={form.lat}
                   onChange={(e) => update("lat", e.target.value)}
                 />
               </label>
               <label>
-                Longitude
+                {t("longitude")}
                 <input
                   required
                   inputMode="decimal"
-                  placeholder="14.99"
+                  placeholder={t("lngPlaceholder")}
                   value={form.lng}
                   onChange={(e) => update("lng", e.target.value)}
                 />
@@ -330,11 +332,11 @@ export default function ContributeForm({ user }: Props) {
             </legend>
             <div className="photo-field">
               <label>
-                Location photo URL
+                {t("imageUrl")}
                 <input
                   required
                   type="url"
-                  placeholder="https://upload.wikimedia.org/…"
+                  placeholder={t("imagePlaceholder")}
                   value={form.imageUrl}
                   onChange={(e) => update("imageUrl", e.target.value)}
                 />
@@ -351,9 +353,9 @@ export default function ContributeForm({ user }: Props) {
             <p className="form-hint">Required. A photo of the real-world place.</p>
 
             <label>
-              Image credit
+              {t("imageCredit")}
               <input
-                placeholder="Photographer · licence"
+                placeholder={t("imageCreditPlaceholder")}
                 value={form.imageCredit}
                 onChange={(e) => update("imageCredit", e.target.value)}
               />
@@ -394,7 +396,7 @@ export default function ContributeForm({ user }: Props) {
               className="solid-btn contribute-submit"
               disabled={status === "saving"}
             >
-              {status === "saving" ? "Submitting…" : "Submit location"}
+              {status === "saving" ? t("submitting") : t("submit")}
             </button>
             <p className="form-hint">Reviewed by an admin before it appears on the map.</p>
           </div>

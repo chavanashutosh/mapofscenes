@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import LocationDetailView from "@/components/LocationDetailView";
 import { citationBlock, locationJsonLd } from "@/lib/citation";
@@ -8,14 +9,15 @@ import { absoluteUrl, getSiteUrl } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 type Props = {
-  params: Promise<{ id: string }>;
+  params: Promise<{ locale: string; id: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
+  const { locale, id } = await params;
   const location = await getPublishedLocationById(id);
   if (!location) {
-    return { title: "Location not found — Map of Scenes" };
+    const t = await getTranslations({ locale, namespace: "Meta" });
+    return { title: t("locationNotFound") };
   }
 
   const cite = citationBlock(location);
@@ -53,7 +55,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function LocationDetailPage({ params }: Props) {
-  const { id } = await params;
+  const { locale, id } = await params;
+  setRequestLocale(locale);
+
   const location = await getPublishedLocationById(id);
   if (!location) notFound();
 

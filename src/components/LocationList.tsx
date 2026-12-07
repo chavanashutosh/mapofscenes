@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import {
   IconChevron,
@@ -118,10 +119,6 @@ function Thumb({
   );
 }
 
-function plural(n: number, one: string, many = `${one}s`) {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
-}
-
 export default function LocationList({
   browseMode,
   filmGroups,
@@ -161,13 +158,14 @@ export default function LocationList({
   onSelectPlace,
   onSelectLocation,
 }: Props) {
+  const t = useTranslations("List");
   const [refineOpen, setRefineOpen] = useState(false);
   const yearActive = yearRange[0] !== yearBounds[0] || yearRange[1] !== yearBounds[1];
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
-  if (query.trim()) activeChips.push({ key: "q", label: `“${query.trim()}”`, clear: () => onQueryChange("") });
+  if (query.trim()) activeChips.push({ key: "q", label: `"${query.trim()}"`, clear: () => onQueryChange("") });
   if (kindFilter !== "all")
-    activeChips.push({ key: "kind", label: kindFilter === "movie" ? "Films" : "Series", clear: () => onKindChange("all") });
+    activeChips.push({ key: "kind", label: kindFilter === "movie" ? t("films") : t("series"), clear: () => onKindChange("all") });
   if (yearActive)
     activeChips.push({ key: "year", label: `${yearRange[0]}–${yearRange[1]}`, clear: () => onYearRangeChange(yearBounds) });
   if (countryFilter !== "all")
@@ -175,33 +173,33 @@ export default function LocationList({
   if (mediaFilter !== "all")
     activeChips.push({
       key: "media",
-      label: MEDIA_FILTER_OPTIONS.find((o) => o.value === mediaFilter)?.label ?? mediaFilter,
+      label: t(MEDIA_FILTER_OPTIONS.find((o) => o.value === mediaFilter)?.labelKey ?? "mediaAll"),
       clear: () => onMediaChange("all"),
     });
 
   const refineCount = (yearActive ? 1 : 0) + (countryFilter !== "all" ? 1 : 0) + (mediaFilter !== "all" ? 1 : 0);
-  const noun = browseMode === "films" ? "title" : "place";
+
+  const KIND_BUTTONS = [
+    { value: "all" as const, labelKey: "all", icon: null },
+    { value: "movie" as const, labelKey: "films", icon: <IconFilm key="f" size={15} /> },
+    { value: "series" as const, labelKey: "series", icon: <IconTv key="s" size={15} /> },
+  ];
 
   return (
     <div className="location-list">
       <div className="list-head">
         <p className="list-total" aria-live="polite">
-          <strong>{locationTotal.toLocaleString()}</strong>{" "}
-          <span>{locationTotal === 1 ? "location" : "locations"}</span>
+          {t("locationsCount", { count: locationTotal })}
           <span className="list-total-sep" aria-hidden>
             ·
           </span>
-          <span>{plural(groupsTotal, noun)}</span>
+          {browseMode === "films"
+            ? t("titlesCount", { count: groupsTotal })
+            : t("placesCount", { count: groupsTotal })}
         </p>
 
-        <div className="segmented" role="group" aria-label="Type">
-          {(
-            [
-              ["all", "All", null],
-              ["movie", "Films", <IconFilm key="f" size={15} />],
-              ["series", "Series", <IconTv key="s" size={15} />],
-            ] as const
-          ).map(([value, label, icon]) => (
+        <div className="segmented" role="group" aria-label={t("type")}>
+          {KIND_BUTTONS.map(({ value, labelKey, icon }) => (
             <button
               key={value}
               type="button"
@@ -210,14 +208,14 @@ export default function LocationList({
               onClick={() => onKindChange(value)}
             >
               {icon && <span className="segment-icon">{icon}</span>}
-              <span>{label}</span>
+              <span>{t(labelKey)}</span>
               <span className="segment-count">{kindCounts[value].toLocaleString()}</span>
             </button>
           ))}
         </div>
 
         <div className="list-toolbar">
-          <div className="tabs" role="group" aria-label="Browse by">
+          <div className="tabs" role="group" aria-label={t("browseBy")}>
             {BROWSE_OPTIONS.map((option) => (
               <button
                 key={option.value}
@@ -226,7 +224,7 @@ export default function LocationList({
                 className={`tab ${browseMode === option.value ? "is-active" : ""}`}
                 onClick={() => onBrowseModeChange(option.value)}
               >
-                {option.value === "films" ? "Titles" : "Places"}
+                {t(option.labelKey)}
               </button>
             ))}
           </div>
@@ -238,7 +236,7 @@ export default function LocationList({
             onClick={() => setRefineOpen((open) => !open)}
           >
             <IconSliders size={16} />
-            <span>Refine</span>
+            <span>{t("refine")}</span>
             {refineCount > 0 && <span className="refine-badge">{refineCount}</span>}
           </button>
         </div>
@@ -253,9 +251,9 @@ export default function LocationList({
           />
           <div className="refine-grid">
             <label className="field">
-              <span className="field-label">Country</span>
+              <span className="field-label">{t("country")}</span>
               <select className="select" value={countryFilter} onChange={(e) => onCountryChange(e.target.value)}>
-                <option value="all">All countries</option>
+                <option value="all">{t("allCountries")}</option>
                 {countries.map((country) => (
                   <option key={country} value={country}>
                     {country}
@@ -264,7 +262,7 @@ export default function LocationList({
               </select>
             </label>
             <label className="field">
-              <span className="field-label">Media</span>
+              <span className="field-label">{t("media")}</span>
               <select
                 className="select"
                 value={mediaFilter}
@@ -272,31 +270,31 @@ export default function LocationList({
               >
                 {MEDIA_FILTER_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field">
-              <span className="field-label">Sort</span>
+              <span className="field-label">{t("sort")}</span>
               <select className="select" value={sort} onChange={(e) => onSortChange(e.target.value as SortOption)}>
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.labelKey)}
                   </option>
                 ))}
               </select>
             </label>
             <div className="field">
-              <span className="field-label">View</span>
-              <div className="view-switch" role="group" aria-label="View mode">
+              <span className="field-label">{t("view")}</span>
+              <div className="view-switch" role="group" aria-label={t("viewMode")}>
                 {VIEW_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
                     aria-pressed={viewMode === option.value}
-                    aria-label={option.label}
-                    title={option.label}
+                    aria-label={t(option.labelKey)}
+                    title={t(option.labelKey)}
                     className={`view-btn ${viewMode === option.value ? "is-active" : ""}`}
                     onClick={() => onViewModeChange(option.value)}
                   >
@@ -309,7 +307,7 @@ export default function LocationList({
         </div>
 
         {activeChips.length > 0 && (
-          <div className="chips" aria-label="Active filters">
+          <div className="chips" aria-label={t("activeFilters")}>
             {activeChips.map((chip) => (
               <button
                 key={chip.key}
@@ -323,7 +321,7 @@ export default function LocationList({
               </button>
             ))}
             <button type="button" className="chip-clear" onClick={onClearFilters}>
-              Reset all
+              {t("clearFilters")}
             </button>
           </div>
         )}
@@ -347,14 +345,14 @@ export default function LocationList({
                         <span className="list-title">{group.title}</span>
                         <span className="list-meta">
                           <span className={`kind-dot kind-${group.kind}`} aria-hidden />
-                          {group.kind === "series" ? "Series" : "Film"}
+                          {group.kind === "series" ? t("kindSeries") : t("kindFilm")}
                           {group.year ? ` · ${group.year}` : ""}
                         </span>
                         <span className="list-sub">
-                          <IconPin size={12} /> {plural(group.locations.length, "location")}
+                          <IconPin size={12} /> {t("locationsCount", { count: group.locations.length })}
                           {badges.map((badge) => (
                             <span key={badge.key} className="media-badge">
-                              {badge.label}
+                              {t(badge.labelKey)}
                             </span>
                           ))}
                         </span>
@@ -365,7 +363,7 @@ export default function LocationList({
                         type="button"
                         className={`catalog-expand ${expanded ? "is-open" : ""}`}
                         aria-expanded={expanded}
-                        aria-label={expanded ? `Hide ${group.title} locations` : `Show ${group.title} locations`}
+                        aria-label={t("showLocations", { title: group.title })}
                         onClick={() => onToggleExpand(group.key)}
                       >
                         <IconChevron size={16} />
@@ -406,7 +404,7 @@ export default function LocationList({
                         <span className="list-title">{group.name}</span>
                         <span className="list-meta">{group.country}</span>
                         <span className="list-sub">
-                          <IconFilm size={12} /> {plural(group.locations.length, "title")}
+                          <IconFilm size={12} /> {t("titlesCount", { count: group.locations.length })}
                         </span>
                       </span>
                     </button>
@@ -414,7 +412,7 @@ export default function LocationList({
                       type="button"
                       className={`catalog-expand ${expanded ? "is-open" : ""}`}
                       aria-expanded={expanded}
-                      aria-label={expanded ? `Hide titles at ${group.name}` : `Show titles at ${group.name}`}
+                      aria-label={t("showLocations", { title: group.name })}
                       onClick={() => onToggleExpand(group.key)}
                     >
                       <IconChevron size={16} />
@@ -433,7 +431,7 @@ export default function LocationList({
                               <span className={`kind-dot kind-${loc.kind}`} aria-hidden /> {loc.title}
                             </span>
                             <span className="catalog-child-meta">
-                              {loc.kind === "series" ? "Series" : "Film"}
+                              {loc.kind === "series" ? t("kindSeries") : t("kindFilm")}
                               {loc.year ? ` · ${loc.year}` : ""}
                             </span>
                           </button>
@@ -451,23 +449,23 @@ export default function LocationList({
             <span className="list-empty-art" aria-hidden>
               <IconFilm size={28} />
             </span>
-            <p className="list-empty-title">Nothing in the can</p>
-            <p>No {browseMode === "films" ? "titles" : "places"} match these filters.</p>
+            <p className="list-empty-title">{t("emptyTitle")}</p>
+            <p>{t("emptyBody")}</p>
             <button type="button" className="ghost-btn" onClick={onClearFilters}>
-              Reset filters
+              {t("clearFilters")}
             </button>
           </div>
         )}
       </div>
 
       {groupsTotal > 0 && (
-        <nav className="list-pagination" aria-label="Pagination">
+        <nav className="list-pagination" aria-label={t("pagination")}>
           <button
             type="button"
             className="page-btn"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            aria-label="Previous page"
+            aria-label={t("previousPage")}
           >
             <IconChevron size={16} style={{ transform: "rotate(180deg)" }} />
           </button>
@@ -482,7 +480,7 @@ export default function LocationList({
             className="page-btn"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            aria-label="Next page"
+            aria-label={t("nextPage")}
           >
             <IconChevron size={16} />
           </button>

@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useState, type FormEvent } from "react";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 
 type Mode = "login" | "register";
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
+  const t = useTranslations("Auth");
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,14 +44,14 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setStatus("error");
-        setMessage(data.error || "Something went wrong.");
+        setMessage(data.error || t("somethingWrong"));
         return;
       }
       router.push(safeNext);
       router.refresh();
     } catch {
       setStatus("error");
-      setMessage("Network error. Try again.");
+      setMessage(t("networkError"));
     }
   };
 
@@ -58,24 +60,23 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
       <header className="auth-header">
         <MapOfScenesLogo />
         <div className="auth-header-actions">
+          <LanguageSwitcher compact />
           <Link href="/" className="back-link">
-            ← Map
+            {t("backToMap")}
           </Link>
         </div>
       </header>
 
       <p className="auth-lede">
-        {isRegister
-          ? "Create an account to contribute film locations."
-          : "Sign in to contribute film locations."}
+        {isRegister ? t("registerLede") : t("loginLede")}
       </p>
 
       <form className="auth-form" onSubmit={onSubmit}>
-        <h1 className="auth-title">{isRegister ? "Register" : "Sign in"}</h1>
+        <h1 className="auth-title">{isRegister ? t("register") : t("signIn")}</h1>
 
         {isRegister && (
           <label>
-            Name
+            {t("name")}
             <input
               required
               autoComplete="name"
@@ -86,7 +87,7 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         )}
 
         <label>
-          Email
+          {t("email")}
           <input
             required
             type="email"
@@ -97,7 +98,7 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         </label>
 
         <label>
-          Password
+          {t("password")}
           <input
             required
             type="password"
@@ -109,7 +110,7 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         </label>
 
         {isRegister && (
-          <p className="form-hint">Use at least 8 characters. Demo storage only.</p>
+          <p className="form-hint">{t("passwordHint")}</p>
         )}
 
         <button
@@ -119,11 +120,11 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         >
           {status === "saving"
             ? isRegister
-              ? "Creating…"
-              : "Signing in…"
+              ? t("creating")
+              : t("signingIn")
             : isRegister
-              ? "Create account"
-              : "Sign in"}
+              ? t("createAccount")
+              : t("signIn")}
         </button>
 
         {message && (
@@ -135,11 +136,11 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         <p className="auth-switch">
           {isRegister ? (
             <>
-              Already have an account? <Link href="/login">Sign in</Link>
+              {t("haveAccount")} <Link href="/login">{t("signIn")}</Link>
             </>
           ) : (
             <>
-              Need an account? <Link href="/register">Register</Link>
+              {t("needAccount")} <Link href="/register">{t("register")}</Link>
             </>
           )}
         </p>

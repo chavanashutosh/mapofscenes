@@ -1,4 +1,7 @@
-import Link from "next/link";
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 type Props = {
   className?: string;
@@ -47,15 +50,17 @@ export default function MapOfScenesLogo({
   showWordmark = true,
   href = "/",
 }: Props) {
+  const t = useTranslations("Logo");
+
   const mark = (
     <span className={`reel-logo ${className}`.trim()}>
       <MapOfScenesMark />
       {showWordmark && (
         <span className="reel-logo-text">
           <span className="reel-logo-brand">
-            Map of <em>Scenes</em>
+            {t.rich("brand", { em: (chunks) => <em>{chunks}</em> })}
           </span>
-          <span className="reel-logo-tag">Where the story was shot</span>
+          <span className="reel-logo-tag">{t("tagline")}</span>
         </span>
       )}
     </span>
@@ -64,7 +69,7 @@ export default function MapOfScenesLogo({
   if (!href) return mark;
 
   return (
-    <Link href={href} className="reel-logo-link" aria-label="Map of Scenes home">
+    <Link href={href} className="reel-logo-link" aria-label={t("homeAria")}>
       {mark}
     </Link>
   );

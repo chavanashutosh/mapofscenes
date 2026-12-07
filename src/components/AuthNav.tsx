@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import type { PublicUser } from "@/lib/types";
 
@@ -11,6 +11,7 @@ type Props = {
 };
 
 export default function AuthNav({ user, compact = false }: Props) {
+  const t = useTranslations("Chrome");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -28,13 +29,13 @@ export default function AuthNav({ user, compact = false }: Props) {
     if (compact) {
       return (
         <Link href="/login" className="chrome-more-item">
-          Account
+          {t("account")}
         </Link>
       );
     }
     return (
       <Link href="/login" className="ghost-btn">
-        Account
+        {t("account")}
       </Link>
     );
   }
@@ -51,7 +52,7 @@ export default function AuthNav({ user, compact = false }: Props) {
           disabled={busy}
           onClick={logout}
         >
-          {busy ? "…" : "Log out"}
+          {busy ? "…" : t("logOut")}
         </button>
       </>
     );
@@ -68,7 +69,7 @@ export default function AuthNav({ user, compact = false }: Props) {
         disabled={busy}
         onClick={logout}
       >
-        {busy ? "…" : "Log out"}
+        {busy ? "…" : t("logOut")}
       </button>
     </>
   );

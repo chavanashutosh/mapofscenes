@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 type Props = {
   min: number;
   max: number;
@@ -10,6 +12,7 @@ type Props = {
 };
 
 export default function YearRange({ min, max, value, histogram, onChange }: Props) {
+  const t = useTranslations("List");
   const [from, to] = value;
   const span = Math.max(max - min, 1);
   const decades: number[] = [];
@@ -21,7 +24,7 @@ export default function YearRange({ min, max, value, histogram, onChange }: Prop
   return (
     <div className="year-range">
       <div className="year-range-head">
-        <span className="field-label">Release years</span>
+        <span className="field-label">{t("releaseYears")}</span>
         <span className="year-range-value">
           {from} – {to}
         </span>
@@ -49,7 +52,7 @@ export default function YearRange({ min, max, value, histogram, onChange }: Prop
           max={max}
           step={1}
           value={from}
-          aria-label="Earliest year"
+          aria-label={t("earliestYear")}
           onChange={(e) => onChange([Math.min(Number(e.target.value), to), to])}
         />
         <input
@@ -58,7 +61,7 @@ export default function YearRange({ min, max, value, histogram, onChange }: Prop
           max={max}
           step={1}
           value={to}
-          aria-label="Latest year"
+          aria-label={t("latestYear")}
           onChange={(e) => onChange([from, Math.max(Number(e.target.value), from)])}
         />
       </div>

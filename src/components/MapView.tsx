@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import maplibregl, {
   type ExpressionSpecification,
   type GeoJSONSource,
@@ -132,6 +133,8 @@ export default function MapView({
   className,
   initialView,
 }: Props) {
+  const tChrome = useTranslations("Chrome");
+  const tLocation = useTranslations("Location");
   const activeIds = useMemo(
     () => selectedIds ?? (selectedId ? [selectedId] : []),
     [selectedIds, selectedId],
@@ -639,14 +642,14 @@ export default function MapView({
         ref={containerRef}
         className={className ?? "map-canvas"}
         role="region"
-        aria-label="Film locations map"
+        aria-label={tLocation("filmLocationsMap")}
       />
       {status !== "ready" && (
         <div className="map-status" role="status" aria-live="polite">
           {status === "loading" ? (
             <>
               <span className="map-status-reel" aria-hidden />
-              <span>Developing the map…</span>
+              <span>{tChrome("loadingMap")}</span>
             </>
           ) : (
             <span>Map tiles could not load. Check your connection and refresh.</span>

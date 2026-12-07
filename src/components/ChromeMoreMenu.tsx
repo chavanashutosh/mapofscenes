@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import AuthNav from "@/components/AuthNav";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import type { PublicUser } from "@/lib/types";
 
 type Props = {
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export default function ChromeMoreMenu({ user, onNearMe }: Props) {
+  const t = useTranslations("Chrome");
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -46,7 +49,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
       >
-        More
+        {t("more")}
       </button>
       {open && (
         <div id={menuId} className="chrome-more-menu" role="menu">
@@ -59,7 +62,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
               setOpen(false);
             }}
           >
-            Near me
+            {t("nearMe")}
           </button>
           <Link
             href="/developers"
@@ -67,7 +70,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
             role="menuitem"
             onClick={() => setOpen(false)}
           >
-            Developers
+            {t("developers")}
           </Link>
           <a
             href="/llms.txt"
@@ -75,7 +78,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
             role="menuitem"
             onClick={() => setOpen(false)}
           >
-            llms.txt
+            {t("llmsTxt")}
           </a>
           {isAdmin && (
             <>
@@ -85,7 +88,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
                 role="menuitem"
                 onClick={() => setOpen(false)}
               >
-                Admin
+                {t("admin")}
               </Link>
               <Link
                 href="/audit"
@@ -93,11 +96,12 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
                 role="menuitem"
                 onClick={() => setOpen(false)}
               >
-                Audit
+                {t("audit")}
               </Link>
             </>
           )}
           <div className="chrome-more-divider" />
+          <LanguageSwitcher compact />
           <div className="chrome-more-auth">
             <AuthNav user={user} compact />
           </div>
