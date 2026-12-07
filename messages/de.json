@@ -41,7 +41,9 @@
     "themeLight": "Hell",
     "themeDark": "Dunkel",
     "themeSystem": "System",
-    "takeTour": "Tour starten"
+    "takeTour": "Tour starten",
+    "loadingPins": "Pins werden geladen…",
+    "loadingPinsFailed": "Pins konnten nicht geladen werden. Bitte neu laden."
   },
   "Tour": {
     "stepOf": "Schritt {current} von {total}",

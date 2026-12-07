@@ -41,7 +41,9 @@
     "themeLight": "Claro",
     "themeDark": "Oscuro",
     "themeSystem": "Sistema",
-    "takeTour": "Hacer el recorrido"
+    "takeTour": "Hacer el recorrido",
+    "loadingPins": "Cargando puntos…",
+    "loadingPinsFailed": "No se pudieron cargar los puntos. Recarga la página."
   },
   "Tour": {
     "stepOf": "Paso {current} de {total}",

@@ -41,7 +41,9 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
-    "takeTour": "Take a tour"
+    "takeTour": "Take a tour",
+    "loadingPins": "Loading pins…",
+    "loadingPinsFailed": "Couldn't load the pins. Refresh to try again."
   },
   "Tour": {
     "stepOf": "Step {current} of {total}",

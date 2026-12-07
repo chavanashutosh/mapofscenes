@@ -12,10 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import ChromeMoreMenu from "@/components/ChromeMoreMenu";
-import GuidedTour, {
-  shouldAutoStartTour,
-  type TourStepId,
-} from "@/components/GuidedTour";
+import GuidedTour, { type TourStepId } from "@/components/GuidedTour";
 import { IconCrosshair, IconList, IconMap, IconPlus, IconChevron } from "@/components/Icons";
 import ThemeToggle from "@/components/ThemeToggle";
 import LocationList from "@/components/LocationList";
@@ -50,6 +47,7 @@ import {
   type ViewMode,
 } from "@/lib/list-controls";
 import type { MediaFilter } from "@/lib/media";
+import { decodeCompact, type CompactPayload } from "@/lib/compact";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -58,10 +56,58 @@ const MapView = dynamic(() => import("@/components/MapView"), {
 });
 
 type Props = {
-  locations: FilmLocation[];
   user: PublicUser | null;
-  initialLocationId?: string | null;
+  /** Full record for a shared ?loc= link, rendered before the pins arrive. */
+  initialLocation?: FilmLocation | null;
 };
+
+const EMPTY: FilmLocation[] = [];
+
+/** Loads every pin in the compact format once, after the page has opened. */
+function useMapPoints() {
+  const [state, setState] = useState<{ locations: FilmLocation[]; status: "loading" | "ready" | "error" }>(
+    { locations: EMPTY, status: "loading" },
+  );
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/map/points")
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json() as Promise<CompactPayload>;
+      })
+      .then((payload) => {
+        if (!cancelled) setState({ locations: decodeCompact(payload), status: "ready" });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ locations: EMPTY, status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return state;
+}
+
+/** Summary, credits and links for the open pin, fetched on demand. */
+function useLocationDetail(id: string | null, initial: FilmLocation | null) {
+  const [details, setDetails] = useState<Record<string, FilmLocation>>(() =>
+    initial ? { [initial.id]: initial } : {},
+  );
+  useEffect(() => {
+    if (!id || details[id]) return;
+    let cancelled = false;
+    fetch(`/api/map/location/${encodeURIComponent(id)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<FilmLocation>) : null))
+      .then((full) => {
+        if (!cancelled && full) setDetails((prev) => ({ ...prev, [full.id]: full }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, details]);
+  return id ? details[id] ?? null : null;
+}
 
 type Bounds = { west: number; south: number; east: number; north: number };
 
@@ -86,14 +132,12 @@ function robustBounds(locations: FilmLocation[]): Bounds | null {
   return { south: lats[lo], north: lats[hi], west: lngs[lo], east: lngs[hi] };
 }
 
-export default function FilmMapApp({ locations, user, initialLocationId = null }: Props) {
+export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const tChrome = useTranslations("Chrome");
   const tList = useTranslations("List");
   const tLocation = useTranslations("Location");
 
-  const initialLocation = initialLocationId
-    ? locations.find((l) => l.id === initialLocationId) ?? null
-    : null;
+  const { locations, status: pointsStatus } = useMapPoints();
 
   const [browseMode, setBrowseMode] = useState<BrowseMode>("films");
   const [query, setQuery] = useState("");
@@ -119,10 +163,8 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
   const [tourOpen, setTourOpen] = useState(false);
 
   useEffect(() => {
-    if (shouldAutoStartTour()) {
-      const id = window.setTimeout(() => setTourOpen(true), 700);
-      return () => window.clearTimeout(id);
-    }
+    const id = window.setTimeout(() => setTourOpen(true), 700);
+    return () => window.clearTimeout(id);
   }, []);
 
   const deferredQuery = useDeferredValue(query);
@@ -243,9 +285,10 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
       ? adhocPlace
       : placeGroupsAll.find((g) => g.key === selectedPlaceKey) ?? null
     : null;
-  const selectedLocation = selectedLocationId
-    ? locations.find((loc) => loc.id === selectedLocationId) ?? null
-    : null;
+  const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
+  const selectedDetail = useLocationDetail(selectedLocationId, initialLocation);
+  const selectedLite = selectedLocationId ? locationById.get(selectedLocationId) ?? null : null;
+  const selectedLocation = selectedDetail ?? selectedLite;
   const related = selectedLocation
     ? filmGroupByKey.get(filmKey(selectedLocation))?.locations ?? []
     : [];
@@ -554,6 +597,11 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           insets={insets}
         />
         <div className="map-vignette" aria-hidden />
+        {pointsStatus !== "ready" && (
+          <div className="toast" role="status">
+            {pointsStatus === "loading" ? tChrome("loadingPins") : tChrome("loadingPinsFailed")}
+          </div>
+        )}
 
         <div className="map-legend" aria-label={tChrome("legend")}>
           <span>

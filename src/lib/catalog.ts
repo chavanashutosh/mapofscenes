@@ -155,7 +155,7 @@ export function filterLocations(
     }
     if (!matchesMediaFilter(loc, opts.mediaFilter)) return false;
     if (!q) return true;
-    return [loc.title, loc.name, loc.country, loc.summary]
+    return [loc.title, loc.name, loc.country, loc.summary ?? ""]
       .join(" ")
       .toLowerCase()
       .includes(q);

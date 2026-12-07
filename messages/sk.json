@@ -41,7 +41,9 @@
     "themeLight": "Svetlý",
     "themeDark": "Tmavý",
     "themeSystem": "Systém",
-    "takeTour": "Spustiť prehliadku"
+    "takeTour": "Spustiť prehliadku",
+    "loadingPins": "Načítavajú sa špendlíky…",
+    "loadingPinsFailed": "Špendlíky sa nepodarilo načítať. Obnovte stránku."
   },
   "Tour": {
     "stepOf": "Krok {current} z {total}",

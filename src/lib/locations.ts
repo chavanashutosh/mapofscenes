@@ -6,7 +6,54 @@ export { toGeoJSON } from "./geojson";
 
 const dataDir = path.join(process.cwd(), "data");
 const locationsPath = path.join(dataDir, "locations.json");
+const studioLocationsPath = path.join(dataDir, "studio-locations.json");
 const submissionsPath = path.join(dataDir, "submissions.json");
+
+type Cache = { key: string; all: FilmLocation[]; published: FilmLocation[]; byId: Map<string, FilmLocation> };
+let cache: Cache | null = null;
+let loading: Promise<Cache> | null = null;
+
+async function mtimeKey(filePath: string): Promise<string> {
+  try {
+    const st = await fs.stat(filePath);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "none";
+  }
+}
+
+/**
+ * Parsed datasets are kept in memory and reloaded only when a data file
+ * changes, so large catalogues are not re-parsed on every request.
+ * `studio-locations.json` (studio shoots) is merged in when present.
+ */
+async function loadCache(): Promise<Cache> {
+  const key = `${await mtimeKey(locationsPath)}|${await mtimeKey(studioLocationsPath)}`;
+  if (cache && cache.key === key) return cache;
+  if (loading) return loading;
+  loading = (async () => {
+    const [main, studio] = await Promise.all([
+      readJson<FilmLocation[]>(locationsPath, []),
+      readJson<FilmLocation[]>(studioLocationsPath, []),
+    ]);
+    const seen = new Set(main.map((l) => l.id));
+    const all = [...main, ...studio.filter((l) => !seen.has(l.id))];
+    const published = all.filter((loc) => loc.status === "published");
+    const byId = new Map(published.map((l) => [l.id, l]));
+    cache = { key, all, published, byId };
+    return cache;
+  })();
+  try {
+    return await loading;
+  } finally {
+    loading = null;
+  }
+}
+
+/** Cache key that changes whenever the published data changes. */
+export async function getDataVersion(): Promise<string> {
+  return (await loadCache()).key;
+}
 
 async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   try {
@@ -18,10 +65,10 @@ async function readJson<T>(filePath: string, fallback: T): Promise<T> {
 }
 
 export async function getPublishedLocations(): Promise<FilmLocation[]> {
-  const locations = await readJson<FilmLocation[]>(locationsPath, []);
-  return locations.filter((loc) => loc.status === "published");
+  return (await loadCache()).published;
 }
 
+/** Main dataset only (what `writeLocations` persists), unfiltered. */
 export async function getAllLocations(): Promise<FilmLocation[]> {
   return readJson<FilmLocation[]>(locationsPath, []);
 }
@@ -33,8 +80,7 @@ export async function getSubmissions(): Promise<FilmLocation[]> {
 export async function getPublishedLocationById(
   id: string,
 ): Promise<FilmLocation | null> {
-  const locations = await getPublishedLocations();
-  return locations.find((loc) => loc.id === id) ?? null;
+  return (await loadCache()).byId.get(id) ?? null;
 }
 
 function slugify(value: string): string {

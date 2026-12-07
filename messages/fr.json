@@ -41,7 +41,9 @@
     "themeLight": "Clair",
     "themeDark": "Sombre",
     "themeSystem": "Système",
-    "takeTour": "Faire le tour"
+    "takeTour": "Faire le tour",
+    "loadingPins": "Chargement des repères…",
+    "loadingPinsFailed": "Impossible de charger les repères. Actualisez la page."
   },
   "Tour": {
     "stepOf": "Étape {current} sur {total}",

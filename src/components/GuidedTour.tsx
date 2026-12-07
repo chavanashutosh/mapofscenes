@@ -3,8 +3,6 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 
-export const TOUR_STORAGE_KEY = "mapofscenes-tour-v1";
-
 const STEPS = [
   "search",
   "browse",
@@ -35,27 +33,6 @@ type Spotlight = {
   width: number;
   height: number;
 };
-
-function readDismissed(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    return localStorage.getItem(TOUR_STORAGE_KEY) === "1";
-  } catch {
-    return true;
-  }
-}
-
-function markDismissed() {
-  try {
-    localStorage.setItem(TOUR_STORAGE_KEY, "1");
-  } catch {
-    /* ignore */
-  }
-}
-
-export function shouldAutoStartTour(): boolean {
-  return !readDismissed();
-}
 
 export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   const t = useTranslations("Tour");
@@ -125,10 +102,7 @@ export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        markDismissed();
-        onClose();
-      }
+      if (event.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -137,7 +111,6 @@ export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   if (!open) return null;
 
   const finish = () => {
-    markDismissed();
     onClose();
   };
 
