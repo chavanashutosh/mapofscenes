@@ -26,10 +26,13 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-# JSON for auth/submissions/api-keys; locations live in Postgres (DATABASE_URL).
-# Mount a persistent volume over /app/data in production.
+# Mutable JSON (auth/submissions/api-keys). Safe to volume-mount /app/data.
 COPY --from=builder --chown=nextjs:nodejs /app/data ./data
-# One-shot seed into Postgres when the locations table is empty.
+# Immutable seed catalog for Postgres bootstrap (not volume-mounted).
+COPY --from=builder --chown=nextjs:nodejs /app/data/locations.json ./seed/locations.json
+COPY --from=builder --chown=nextjs:nodejs /app/data/studio-locations.json ./seed/studio-locations.json
+COPY --from=builder --chown=nextjs:nodejs /app/data/titles.json ./seed/titles.json
+# One-shot seed into Postgres when tables are empty.
 COPY --from=builder /app/scripts/bootstrap-import.mjs ./scripts/bootstrap-import.mjs
 COPY --from=builder /app/node_modules/postgres ./node_modules/postgres
 COPY docker-entrypoint.sh ./docker-entrypoint.sh

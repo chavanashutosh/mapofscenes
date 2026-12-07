@@ -11,8 +11,22 @@ import postgres from "postgres";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const dataDir = path.join(root, "data");
+// Prefer /app/seed (image layers) over /app/data (often a persistent volume that can lag).
+const seedDirs = [path.join(root, "seed"), path.join(root, "data")];
 const force = process.env.FORCE_IMPORT === "1";
+
+async function resolveSeedFile(name) {
+  for (const dir of seedDirs) {
+    const candidate = path.join(dir, name);
+    try {
+      await stat(candidate);
+      return candidate;
+    } catch {
+      /* try next */
+    }
+  }
+  return path.join(seedDirs[seedDirs.length - 1], name);
+}
 
 async function readJson(filePath, fallback) {
   try {
@@ -125,8 +139,8 @@ async function importLocations(sql) {
     return;
   }
 
-  const mainLocs = await readJson(path.join(dataDir, "locations.json"), []);
-  const studio = await readJson(path.join(dataDir, "studio-locations.json"), []);
+  const mainLocs = await readJson(await resolveSeedFile("locations.json"), []);
+  const studio = await readJson(await resolveSeedFile("studio-locations.json"), []);
   const seen = new Set();
   const all = [];
   for (const loc of [...mainLocs, ...studio]) {
@@ -203,7 +217,7 @@ async function importTitles(sql) {
   }
 
   // Load titles alone so we don't OOM alongside locations.json.
-  const titlesFile = await readJson(path.join(dataDir, "titles.json"), { rows: [] });
+  const titlesFile = await readJson(await resolveSeedFile("titles.json"), { rows: [] });
   const titleRows = Array.isArray(titlesFile?.rows) ? titlesFile.rows : [];
   console.log(`[bootstrap-import] Importing ${titleRows.length} titles (includes 0-location titles)…`);
 
