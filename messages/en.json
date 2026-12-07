@@ -192,7 +192,7 @@
     "backToMap": "Back to map",
     "eyebrow": "Agent access",
     "title": "Developers",
-    "summary": "Map of Scenes is built to be cited by agents. Public HTML and Markdown pages are the canonical sources. Structured bulk JSON is a paid Agent API — no display ads. AI crawlers fetching pages may also be billed via Cloudflare Pay Per Crawl later, once Cloudflare billing is enabled.",
+    "summary": "Map of Scenes is built to be cited by agents. Public HTML and Markdown pages are the canonical sources. Structured bulk JSON is a paid Agent API — no display ads. AI crawlers may be charged at the Cloudflare edge via Pay Per Crawl / Pay Per Use.",
     "citeFirst": "Cite first",
     "canonicalPage": "Canonical page:",
     "markdownMirror": "Markdown mirror:",

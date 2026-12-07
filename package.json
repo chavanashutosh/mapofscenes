@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "setup:stripe": "node scripts/setup-stripe-agent.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

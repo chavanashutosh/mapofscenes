@@ -49,7 +49,7 @@ export async function GET() {
     "",
     "## Monetization note",
     "",
-    "HTML and Markdown pages may be subject to Cloudflare Pay Per Crawl for AI crawlers. Structured bulk downloads require an Agent API key — see /developers. There are no display ads.",
+    "HTML and Markdown pages may be charged via Cloudflare Pay Per Crawl / Pay Per Use for AI crawlers. Structured bulk JSON requires a paid Agent API key at /developers. The interactive map pin feed is not a bulk API. There are no display ads.",
     "",
   );
 

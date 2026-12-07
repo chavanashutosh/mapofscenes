@@ -192,7 +192,7 @@
     "backToMap": "Zurück zur Karte",
     "eyebrow": "Agent-Zugang",
     "title": "Developers",
-    "summary": "Map of Scenes ist zum Zitieren durch Agenten gebaut. Öffentliche HTML- und Markdown-Seiten sind kanonisch. Strukturiertes Bulk-JSON ist eine bezahlte Agent API — ohne Display-Werbung. AI-Crawler können später über Cloudflare Pay Per Crawl abgerechnet werden.",
+    "summary": "Map of Scenes ist zum Zitieren durch Agenten gebaut. Öffentliche HTML- und Markdown-Seiten sind kanonisch. Strukturiertes Bulk-JSON ist eine bezahlte Agent API — ohne Display-Werbung. AI-Crawler können am Cloudflare-Edge über Pay Per Crawl / Pay Per Use abgerechnet werden.",
     "citeFirst": "Zuerst zitieren",
     "canonicalPage": "Kanonische Seite:",
     "markdownMirror": "Markdown-Spiegel:",

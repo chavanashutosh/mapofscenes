@@ -24,11 +24,17 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Agent discovery & monetization
 
+No display ads. Revenue rails:
+
+- **Stripe Agent API** — `/developers` checkout; `GET /api/v1/locations` with `Authorization: Bearer ra_…`
+- **Cloudflare Pay Per Crawl / Pay Per Use** — charge AI crawlers at the edge; see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
+
+Also:
+
 - `/llms.txt`, `/sitemap.xml`, `/locations/{id}`, `/locations/{id}.md` — citeable public pages
-- `/developers` — paid Agent API docs + Stripe checkout
-- `GET /api/locations` — free sample only; full dump at `GET /api/v1/locations` with `Authorization: Bearer ra_…`
-- Cloudflare Pay Per Crawl: deferred until billing — see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
-- Cloudflare Web Analytics: create a site under **Web Analytics** in the Cloudflare dashboard, set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy, and redeploy. Zone Traffic Analytics work automatically while DNS is proxied (orange cloud).
+- `GET /api/locations` — free sample only (20 rows)
+- `/api/map/points` — browser map pin feed (not for scrapers)
+- Cloudflare Web Analytics: set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy when using the beacon
 
 ## Data
 

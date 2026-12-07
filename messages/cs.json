@@ -192,7 +192,7 @@
     "backToMap": "Zpět na mapu",
     "eyebrow": "Přístup pro agenty",
     "title": "Developers",
-    "summary": "Map of Scenes je postavená na citování agenty. Veřejné HTML a Markdown stránky jsou kanonické. Strukturované hromadné JSON je placené Agent API — bez zobrazovacích reklam. AI crawlery mohou později být účtovány přes Cloudflare Pay Per Crawl.",
+    "summary": "Map of Scenes je postavená na citování agenty. Veřejné HTML a Markdown stránky jsou kanonické. Strukturované hromadné JSON je placené Agent API — bez zobrazovacích reklam. AI crawlery mohou být účtovány na Cloudflare edge přes Pay Per Crawl / Pay Per Use.",
     "citeFirst": "Nejdřív citovat",
     "canonicalPage": "Kanonická stránka:",
     "markdownMirror": "Markdown zrcadlo:",

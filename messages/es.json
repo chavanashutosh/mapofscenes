@@ -192,7 +192,7 @@
     "backToMap": "Volver al mapa",
     "eyebrow": "Acceso para agentes",
     "title": "Developers",
-    "summary": "Map of Scenes está hecha para que los agentes la citen. Las páginas HTML y Markdown públicas son canónicas. El JSON estructurado masivo es una Agent API de pago — sin anuncios. Los crawlers de IA podrán facturarse más adelante con Cloudflare Pay Per Crawl.",
+    "summary": "Map of Scenes está hecha para que los agentes la citen. Las páginas HTML y Markdown públicas son canónicas. El JSON estructurado masivo es una Agent API de pago — sin anuncios. Los crawlers de IA pueden cobrarse en el edge de Cloudflare con Pay Per Crawl / Pay Per Use.",
     "citeFirst": "Citar primero",
     "canonicalPage": "Página canónica:",
     "markdownMirror": "Espejo Markdown:",
