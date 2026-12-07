@@ -61,7 +61,7 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
       <header className="auth-header">
         <MapOfScenesLogo />
         <div className="auth-header-actions">
-          <ThemeToggle />
+          <ThemeToggle icon />
           <LanguageSwitcher compact />
           <Link href="/" className="back-link">
             {t("backToMap")}

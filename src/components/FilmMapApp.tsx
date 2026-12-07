@@ -12,8 +12,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import ChromeMoreMenu from "@/components/ChromeMoreMenu";
-import GuidedTour, { shouldAutoStartTour } from "@/components/GuidedTour";
+import GuidedTour, {
+  shouldAutoStartTour,
+  type TourStepId,
+} from "@/components/GuidedTour";
 import { IconCrosshair, IconList, IconMap, IconPlus, IconChevron } from "@/components/Icons";
+import ThemeToggle from "@/components/ThemeToggle";
 import LocationList from "@/components/LocationList";
 import LocationPanel from "@/components/LocationPanel";
 import MapLoadingStatus from "@/components/MapLoadingStatus";
@@ -124,6 +128,15 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
   const deferredQuery = useDeferredValue(query);
   const { width, height } = useViewport();
   const isMobile = width < 768;
+
+  const handleTourStep = useCallback(
+    (stepId: TourStepId) => {
+      if (stepId === "browse" && isMobile) {
+        setListOpen(true);
+      }
+    },
+    [isMobile],
+  );
 
   // ---- Static indexes (computed once per dataset) -------------------------
   const countries = useMemo(() => uniqueCountries(locations), [locations]);
@@ -513,6 +526,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
               </Link>
             </>
           )}
+          <ThemeToggle icon />
           <ChromeMoreMenu
             user={user}
             onNearMe={handleNearMe}
@@ -669,7 +683,11 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         )}
       </div>
 
-      <GuidedTour open={tourOpen} onClose={() => setTourOpen(false)} />
+      <GuidedTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onStepChange={handleTourStep}
+      />
     </div>
   );
 }

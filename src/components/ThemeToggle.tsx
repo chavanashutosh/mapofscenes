@@ -2,35 +2,43 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { IconMoon, IconSun } from "@/components/Icons";
 import {
   applyResolvedTheme,
   cycleThemePreference,
   readThemePreference,
   resolveTheme,
   THEME_STORAGE_KEY,
+  type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/theme";
 
 type Props = {
+  /** Menu row with "Theme: Light" label (More menu). */
   compact?: boolean;
+  /** Icon-only control for map chrome / auth header. */
+  icon?: boolean;
 };
 
-export default function ThemeToggle({ compact = false }: Props) {
+export default function ThemeToggle({ compact = false, icon = false }: Props) {
   const t = useTranslations("Chrome");
   const [preference, setPreference] = useState<ThemePreference>("system");
-  const [ready, setReady] = useState(false);
+  const [resolved, setResolved] = useState<ResolvedTheme>("dark");
 
   useEffect(() => {
     const initial = readThemePreference();
     setPreference(initial);
-    applyResolvedTheme(resolveTheme(initial));
-    setReady(true);
+    const nextResolved = resolveTheme(initial);
+    setResolved(nextResolved);
+    applyResolvedTheme(nextResolved);
 
     const media = window.matchMedia("(prefers-color-scheme: light)");
     const onChange = () => {
       const current = readThemePreference();
       if (current === "system") {
-        applyResolvedTheme(resolveTheme("system"));
+        const sys = resolveTheme("system");
+        setResolved(sys);
+        applyResolvedTheme(sys);
       }
     };
     media.addEventListener("change", onChange);
@@ -47,13 +55,31 @@ export default function ThemeToggle({ compact = false }: Props) {
   const onClick = () => {
     const next = cycleThemePreference(preference);
     setPreference(next);
+    const nextResolved = resolveTheme(next);
+    setResolved(nextResolved);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       /* ignore */
     }
-    applyResolvedTheme(resolveTheme(next));
+    applyResolvedTheme(nextResolved);
   };
+
+  const aria = `${t("theme")}: ${label}`;
+
+  if (icon) {
+    return (
+      <button
+        type="button"
+        className="ghost-btn icon-btn theme-icon-btn"
+        onClick={onClick}
+        aria-label={aria}
+        title={aria}
+      >
+        {resolved === "light" ? <IconSun size={16} /> : <IconMoon size={16} />}
+      </button>
+    );
+  }
 
   return (
     <button
@@ -61,8 +87,7 @@ export default function ThemeToggle({ compact = false }: Props) {
       className={compact ? "chrome-more-item" : "ghost-btn"}
       role={compact ? "menuitem" : undefined}
       onClick={onClick}
-      disabled={!ready}
-      aria-label={t("theme")}
+      aria-label={aria}
     >
       {t("theme")}: {label}
     </button>

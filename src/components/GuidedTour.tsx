@@ -13,9 +13,9 @@ const STEPS = [
   "more",
 ] as const;
 
-type StepId = (typeof STEPS)[number];
+export type TourStepId = (typeof STEPS)[number];
 
-const STEP_TARGETS: Record<StepId, string> = {
+const STEP_TARGETS: Record<TourStepId, string> = {
   search: "[data-tour='search']",
   browse: "[data-tour='browse']",
   map: "[data-tour='map']",
@@ -26,6 +26,7 @@ const STEP_TARGETS: Record<StepId, string> = {
 type Props = {
   open: boolean;
   onClose: () => void;
+  onStepChange?: (stepId: TourStepId) => void;
 };
 
 type Spotlight = {
@@ -56,7 +57,7 @@ export function shouldAutoStartTour(): boolean {
   return !readDismissed();
 }
 
-export default function GuidedTour({ open, onClose }: Props) {
+export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   const t = useTranslations("Tour");
   const titleId = useId();
   const [step, setStep] = useState(0);
@@ -71,9 +72,11 @@ export default function GuidedTour({ open, onClose }: Props) {
     const el = document.querySelector(STEP_TARGETS[stepId]);
     const vh = window.innerHeight;
     const vw = window.innerWidth;
+    const cardW = Math.min(320, vw - 32);
+    const cardH = 200;
     if (!(el instanceof HTMLElement)) {
       setSpotlight(null);
-      setCardPos({ top: 96, left: 16 });
+      setCardPos({ top: Math.min(96, vh - cardH - 16), left: 16 });
       return;
     }
     const rect = el.getBoundingClientRect();
@@ -81,14 +84,17 @@ export default function GuidedTour({ open, onClose }: Props) {
     const next: Spotlight = {
       top: Math.max(8, rect.top - pad),
       left: Math.max(8, rect.left - pad),
-      width: Math.min(vw - 16, rect.width + pad * 2),
-      height: Math.min(vh - 16, rect.height + pad * 2),
+      width: Math.min(vw - 16, Math.max(48, rect.width + pad * 2)),
+      height: Math.min(vh - 16, Math.max(48, rect.height + pad * 2)),
     };
     setSpotlight(next);
-    setCardPos({
-      top: Math.min(vh - 220, next.top + next.height + 16),
-      left: Math.min(vw - 320, Math.max(16, next.left)),
-    });
+
+    let top = next.top + next.height + 16;
+    if (top + cardH > vh - 16) {
+      top = Math.max(16, next.top - cardH - 16);
+    }
+    let left = Math.min(vw - cardW - 16, Math.max(16, next.left));
+    setCardPos({ top, left });
   }, [stepId]);
 
   useEffect(() => {
@@ -102,14 +108,19 @@ export default function GuidedTour({ open, onClose }: Props) {
       setStep(0);
       return;
     }
-    measure();
+    onStepChange?.(STEPS[step]);
+    // Remeasure after sheet animations on mobile.
+    const t1 = window.setTimeout(measure, 0);
+    const t2 = window.setTimeout(measure, 320);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, measure]);
+  }, [open, measure, step, onStepChange]);
 
   useEffect(() => {
     if (!open) return;

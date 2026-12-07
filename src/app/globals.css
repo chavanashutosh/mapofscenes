@@ -287,13 +287,13 @@ kbd {
 .ghost-btn,
 .back-link {
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.025);
+  background: color-mix(in oklab, var(--surface-solid) 40%, transparent);
   color: var(--text);
 }
 .ghost-btn:hover,
 .back-link:hover {
   background: var(--surface-hover);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: var(--line-strong);
 }
 .ghost-btn:disabled {
   opacity: 0.5;
@@ -303,6 +303,12 @@ kbd {
 }
 
 .icon-label svg {
+  flex: none;
+}
+.icon-btn,
+.theme-icon-btn {
+  width: 38px;
+  padding: 0;
   flex: none;
 }
 
@@ -405,7 +411,7 @@ kbd {
   padding: 0 44px 0 42px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in oklab, var(--bg) 55%, transparent);
   font-size: 14px;
   outline: none;
   transition:
@@ -420,13 +426,13 @@ kbd {
   display: none;
 }
 .search-input:hover {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: var(--line-strong);
 }
 .search-input:focus,
 .search-input:focus-visible {
-  border-color: rgba(242, 165, 65, 0.6);
-  background: rgba(0, 0, 0, 0.5);
-  box-shadow: 0 0 0 4px rgba(242, 165, 65, 0.12);
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  background: color-mix(in oklab, var(--bg) 75%, transparent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   outline: none;
 }
 .search.is-open .search-input {
@@ -459,11 +465,11 @@ kbd {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-hover);
   color: var(--text-2);
 }
 .search-clear:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--surface-press);
   color: var(--text);
 }
 
@@ -475,7 +481,7 @@ kbd {
   z-index: 60;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: rgba(14, 16, 22, 0.97);
+  background: var(--glass);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
   border: 1px solid var(--line-strong);
@@ -657,8 +663,8 @@ kbd {
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
-    linear-gradient(180deg, rgba(7, 8, 11, 0.55), transparent 18%);
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, color-mix(in oklab, var(--bg) 55%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in oklab, var(--bg) 55%, transparent), transparent 18%);
 }
 
 .map-legend {
@@ -2038,43 +2044,50 @@ kbd {
   position: absolute;
   z-index: 80;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   padding: 10px 16px;
   border-radius: 999px;
-  background: rgba(14, 16, 22, 0.96);
+  background: var(--glass);
   border: 1px solid var(--line-strong);
   box-shadow: var(--shadow-lg);
   font-size: 13px;
+  color: var(--text);
   animation: toast-in 260ms var(--ease);
+  max-width: calc(100% - 32px);
 }
 
 .mobile-dock {
   position: absolute;
   z-index: 25;
   left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   display: flex;
   gap: 8px;
+  max-width: calc(100% - 24px);
 }
 .dock-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 46px;
   height: 46px;
   padding: 0 20px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: rgba(14, 16, 22, 0.92);
+  background: var(--glass);
   backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
   box-shadow: var(--shadow-lg);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
+  color: var(--text);
 }
 .dock-btn-icon {
   width: 46px;
+  min-width: 46px;
   padding: 0;
   justify-content: center;
 }
@@ -2112,6 +2125,9 @@ kbd {
   }
 
   .map-chrome {
+    top: calc(var(--edge) + env(safe-area-inset-top, 0px));
+    left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+    right: calc(var(--edge) + env(safe-area-inset-right, 0px));
     height: auto;
     grid-template-columns: auto 1fr;
     grid-template-areas:
@@ -2123,16 +2139,22 @@ kbd {
   }
   .brand-block {
     grid-area: brand;
+    min-width: 0;
   }
   .chrome-actions {
     grid-area: actions;
     justify-content: flex-end;
+    gap: 6px;
   }
   .chrome-search {
     grid-area: search;
   }
   .search {
     max-width: none;
+  }
+  .search-input {
+    height: 44px;
+    font-size: 16px;
   }
   .search-kbd {
     display: none;
@@ -2141,28 +2163,36 @@ kbd {
     display: none;
   }
   .reel-logo-brand {
-    font-size: 22px;
+    font-size: 20px;
+  }
+  .reel-logo-tag {
+    display: none;
   }
   .reel-logo-mark {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
   .chrome-actions .ghost-btn,
   .chrome-actions .solid-btn {
-    height: 36px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .chrome-actions .theme-icon-btn,
+  .chrome-actions .icon-btn {
+    width: 44px;
   }
   .contribute-label {
     display: none;
   }
   .chrome-actions .solid-btn {
-    width: 36px;
+    width: 44px;
     padding: 0;
   }
 
   .map-legend {
-    top: 118px;
+    top: calc(118px + env(safe-area-inset-top, 0px));
     bottom: auto;
-    left: var(--edge);
+    left: calc(var(--edge) + env(safe-area-inset-left, 0px));
     padding: 6px 11px;
     font-size: 11px;
   }
@@ -2173,7 +2203,7 @@ kbd {
     display: none;
   }
   .app-shell .maplibregl-ctrl-bottom-right {
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
   }
 
   .sidebar {
@@ -2189,7 +2219,7 @@ kbd {
     transform: translateY(105%);
     opacity: 1;
     z-index: 50;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .sidebar.is-open {
     transform: translateY(0);
@@ -2210,7 +2240,7 @@ kbd {
     height: 4px;
     margin: 10px auto 0;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in oklab, var(--text) 28%, transparent);
     flex: none;
   }
   .sidebar-scrim {
@@ -2219,7 +2249,7 @@ kbd {
     inset: 0;
     z-index: 45;
     border: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: color-mix(in oklab, var(--bg) 45%, transparent);
     animation: fade-in 200ms var(--ease);
   }
   .map-stage.list-open .mobile-dock {
@@ -2242,10 +2272,10 @@ kbd {
     z-index: 55;
     animation: sheet-in 420ms var(--ease) both;
     transition: max-height 380ms var(--ease);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .location-panel.is-expanded {
-    max-height: calc(100vh - 24px);
+    max-height: calc(100vh - 24px - env(safe-area-inset-top, 0px));
   }
   .sheet-handle {
     display: grid;
@@ -2264,8 +2294,8 @@ kbd {
     width: 40px;
     height: 4px;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.45);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    background: color-mix(in oklab, var(--text) 45%, transparent);
+    box-shadow: 0 1px 4px color-mix(in oklab, var(--bg) 60%, transparent);
   }
   .panel-hero {
     height: 190px;
@@ -2279,12 +2309,24 @@ kbd {
   .panel-close {
     top: 14px;
     right: 14px;
+    width: 44px;
+    height: 44px;
   }
   .app-shell.panel-open .mobile-dock {
     display: none;
   }
   .toast {
-    bottom: 80px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .guided-tour-card {
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+  }
+  .guided-tour-actions .ghost-btn,
+  .guided-tour-actions .solid-btn {
+    min-height: 44px;
   }
 }
 
@@ -2298,11 +2340,16 @@ kbd {
 .admin-page,
 .audit-page {
   min-height: 100vh;
-  padding: 0 clamp(16px, 4vw, 48px) 64px;
+  padding:
+    env(safe-area-inset-top, 0px)
+    calc(clamp(16px, 4vw, 48px) + env(safe-area-inset-right, 0px))
+    calc(64px + env(safe-area-inset-bottom, 0px))
+    calc(clamp(16px, 4vw, 48px) + env(safe-area-inset-left, 0px));
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(242, 165, 65, 0.09), transparent 60%),
-    radial-gradient(800px 500px at -10% 30%, rgba(79, 195, 201, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 85% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(800px 500px at -10% 30%, var(--series-soft), transparent 60%),
     var(--bg);
+  overflow-x: clip;
 }
 
 .contribute-header,
@@ -2316,7 +2363,8 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
   max-width: 1240px;
   margin: 0 auto;
   padding: 16px 0;
@@ -2329,7 +2377,10 @@ kbd {
 .audit-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
 }
 
 .detail-main,
@@ -2714,6 +2765,39 @@ kbd {
   .auth-user {
     display: none;
   }
+  .auth-form {
+    padding: 22px 18px;
+  }
+  .auth-title {
+    font-size: 36px;
+  }
+  .auth-lede {
+    margin-top: 28px;
+    padding: 0 4px;
+  }
+  .contribute-title,
+  .detail-title,
+  .admin-title,
+  .audit-title {
+    font-size: clamp(32px, 10vw, 48px);
+  }
+  .admin-card-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .admin-card-actions .solid-btn,
+  .admin-card-actions .ghost-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+  .admin-card,
+  .audit-card-row {
+    flex-direction: column;
+  }
+  .auth-header-actions .ghost-btn:not(.theme-icon-btn),
+  .auth-header-actions .back-link {
+    min-height: 44px;
+  }
 }
 
 /* Auth */
@@ -2963,6 +3047,19 @@ kbd {
   .detail-figure-poster {
     max-width: 200px;
   }
+  .citation-actions .solid-btn,
+  .citation-actions .ghost-btn,
+  .panel-actions .solid-btn,
+  .panel-actions .ghost-btn {
+    min-height: 44px;
+  }
+  .developers-form-row {
+    flex-direction: column;
+  }
+  .developers-form-row .solid-btn {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 /* Admin & audit */
@@ -2976,7 +3073,7 @@ kbd {
   padding: 22px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in oklab, var(--surface-solid) 55%, transparent);
 }
 .admin-section h2,
 .audit-section h2 {
@@ -3004,7 +3101,7 @@ kbd {
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
+  background: color-mix(in oklab, var(--surface-solid) 70%, transparent);
 }
 .audit-card-row {
   align-items: center;
@@ -3043,7 +3140,7 @@ kbd {
   padding: 18px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
+  background: color-mix(in oklab, var(--surface-solid) 70%, transparent);
 }
 .audit-stat.has-issue {
   border-color: rgba(242, 165, 65, 0.4);
