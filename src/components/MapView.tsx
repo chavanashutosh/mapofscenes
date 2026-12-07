@@ -30,8 +30,12 @@ type Bounds = {
 
 export type MapInsets = { top: number; right: number; bottom: number; left: number };
 
+export type MapFeatureCollection = GeoJSON.FeatureCollection;
+
 type Props = {
-  locations: FilmLocation[];
+  locations?: FilmLocation[];
+  /** Prebuilt viewport GeoJSON (server clusters/points). Disables client clustering. */
+  featureCollection?: MapFeatureCollection | null;
   selectedId?: string | null;
   selectedIds?: string[];
   /** Explicit selected locations (may be outside `locations`, e.g. filtered out). */
@@ -45,6 +49,8 @@ type Props = {
   insets?: MapInsets;
   interactivePick?: boolean;
   onMapClick?: (coords: { lat: number; lng: number }) => void;
+  /** Fired after pan/zoom settles — used for viewport pin fetches. */
+  onViewportChange?: (view: { bounds: Bounds; zoom: number }) => void;
   pickMarker?: { lat: number; lng: number } | null;
   className?: string;
   initialView?: { center: [number, number]; zoom: number };
@@ -126,7 +132,8 @@ function tipContent(lines: { text: string; className: string }[]) {
 }
 
 export default function MapView({
-  locations,
+  locations = [],
+  featureCollection = null,
   selectedId = null,
   selectedIds,
   selectedLocations,
@@ -137,6 +144,7 @@ export default function MapView({
   insets = ZERO_INSETS,
   interactivePick = false,
   onMapClick,
+  onViewportChange,
   pickMarker,
   className,
   initialView,
@@ -151,9 +159,11 @@ export default function MapView({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const locationsRef = useRef(locations);
+  const featureCollectionRef = useRef(featureCollection);
   const selectedRef = useRef<FilmLocation[]>([]);
   const onSelectRef = useRef(onSelect);
   const onMapClickRef = useRef(onMapClick);
+  const onViewportChangeRef = useRef(onViewportChange);
   const insetsRef = useRef(insets);
   const initialViewRef = useRef(initialView);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -168,9 +178,11 @@ export default function MapView({
 
   useLayoutEffect(() => {
     locationsRef.current = locations;
+    featureCollectionRef.current = featureCollection;
     selectedRef.current = selected;
     onSelectRef.current = onSelect;
     onMapClickRef.current = onMapClick;
+    onViewportChangeRef.current = onViewportChange;
     insetsRef.current = insets;
   });
 
@@ -221,15 +233,20 @@ export default function MapView({
       const applyLayers = () => {
         if (map.getSource(SOURCE_ID)) return;
 
+        const serverData = featureCollectionRef.current;
         map.addSource(SOURCE_ID, {
           type: "geojson",
-          data: toFeatures(locationsRef.current),
-          cluster: true,
-          clusterMaxZoom: 11,
-          clusterRadius: 46,
-          clusterProperties: {
-            movies: ["+", ["case", ["==", ["get", "kind"], "movie"], 1, 0]],
-          },
+          data: serverData ?? toFeatures(locationsRef.current),
+          ...(serverData
+            ? {}
+            : {
+                cluster: true,
+                clusterMaxZoom: 11,
+                clusterRadius: 46,
+                clusterProperties: {
+                  movies: ["+", ["case", ["==", ["get", "kind"], "movie"], 1, 0]],
+                },
+              }),
         });
         map.addSource(SELECTED_SOURCE_ID, {
           type: "geojson",
@@ -448,39 +465,83 @@ export default function MapView({
       if (!prefersReducedMotion()) frame = requestAnimationFrame(animate);
 
       const zoomIntoCluster = (feature: MapGeoJSONFeature | undefined) => {
-        const clusterId = feature?.properties?.cluster_id as number | undefined;
-        const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
-        if (clusterId == null || !source || feature?.geometry.type !== "Point") return;
+        if (feature?.geometry.type !== "Point") return;
         const center = feature.geometry.coordinates as [number, number];
-        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          if (zoom == null) return;
-          map.easeTo({
-            center,
-            zoom: zoom + 0.25,
-            duration: prefersReducedMotion() ? 0 : 650,
+        const clusterId = feature.properties?.cluster_id as number | undefined;
+        const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+        if (clusterId != null && source?.getClusterExpansionZoom) {
+          void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+            if (zoom == null) return;
+            map.easeTo({
+              center,
+              zoom: zoom + 0.25,
+              duration: prefersReducedMotion() ? 0 : 650,
+            });
           });
+          return;
+        }
+        // Server-side clusters: step zoom in toward the cell.
+        map.easeTo({
+          center,
+          zoom: Math.min(map.getZoom() + 2.4, 14),
+          duration: prefersReducedMotion() ? 0 : 650,
         });
       };
+
+      const emitViewport = () => {
+        const b = map.getBounds();
+        onViewportChangeRef.current?.({
+          bounds: {
+            west: b.getWest(),
+            south: b.getSouth(),
+            east: b.getEast(),
+            north: b.getNorth(),
+          },
+          zoom: map.getZoom(),
+        });
+      };
+      map.on("load", () => emitViewport());
+      map.on("moveend", emitViewport);
 
       map.on("click", CLUSTER_HIT_LAYER, (e) => {
         e.originalEvent.stopPropagation();
         zoomIntoCluster(e.features?.[0]);
       });
 
+      const locationFromFeature = (feature: MapGeoJSONFeature | undefined) => {
+        const id = feature?.properties?.id as string | undefined;
+        if (!id) return null;
+        const match =
+          selectedRef.current.find((loc) => loc.id === id) ??
+          locationsRef.current.find((loc) => loc.id === id);
+        if (match) return match;
+        const props = feature?.properties;
+        if (!props || feature?.geometry.type !== "Point") return null;
+        const [lng, lat] = feature.geometry.coordinates as [number, number];
+        return {
+          id,
+          name: String(props.name ?? ""),
+          title: String(props.title ?? ""),
+          kind: props.kind === "series" ? "series" : "movie",
+          year: Number(props.year) || undefined,
+          lat,
+          lng,
+          country: String(props.country ?? ""),
+          summary: "",
+          imageUrl: String(props.imageUrl ?? ""),
+          posterUrl: String(props.posterUrl ?? "") || undefined,
+          status: "published" as const,
+        } satisfies FilmLocation;
+      };
+
       map.on("click", POINT_HIT_LAYER, (e) => {
         e.originalEvent.stopPropagation();
-        const id = e.features?.[0]?.properties?.id as string | undefined;
-        if (!id) return;
-        const match = locationsRef.current.find((loc) => loc.id === id);
+        const match = locationFromFeature(e.features?.[0]);
         if (match) onSelectRef.current(match);
       });
       map.on("click", SELECTED_HIT_LAYER, (e) => {
         e.originalEvent.stopPropagation();
-        const id = e.features?.[0]?.properties?.id as string | undefined;
-        if (!id) return;
-        const match =
-          selectedRef.current.find((loc) => loc.id === id) ??
-          locationsRef.current.find((loc) => loc.id === id);
+        const match = locationFromFeature(e.features?.[0]);
         if (match) onSelectRef.current(match);
       });
 
@@ -495,7 +556,7 @@ export default function MapView({
           if (hoveredId != null) {
             map.setFeatureState({ source: SOURCE_ID, id: hoveredId }, { hover: true });
           }
-          const loc = locationsRef.current.find((l) => l.id === feature.properties?.id);
+          const loc = locationFromFeature(feature);
           if (loc) {
             tip
               .setLngLat(feature.geometry.coordinates as [number, number])
@@ -590,12 +651,13 @@ export default function MapView({
     };
   }, [interactivePick]);
 
-  // Keep data in sync with filters.
+  // Keep data in sync with filters / viewport payloads.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || status !== "ready") return;
-    (map.getSource(SOURCE_ID) as GeoJSONSource | undefined)?.setData(toFeatures(locations));
-  }, [locations, status]);
+    const data = featureCollection ?? toFeatures(locations);
+    (map.getSource(SOURCE_ID) as GeoJSONSource | undefined)?.setData(data);
+  }, [locations, featureCollection, status]);
 
   // Selection overlay.
   useEffect(() => {

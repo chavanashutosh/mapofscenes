@@ -69,7 +69,10 @@
     "suggestions": "Sugerencias de búsqueda",
     "titles": "Títulos",
     "places": "Lugares",
-    "countries": "Países"
+    "countries": "Países",
+    "catalogue": "Todas las películas y series",
+    "noLocationYet": "Aún sin localización",
+    "catalogueCount": "{count, number} títulos en el catálogo"
   },
   "List": {
     "type": "Tipo",
@@ -125,11 +128,6 @@
     "poster": "Póster",
     "locationPhoto": "Foto del lugar",
     "place": "Lugar",
-    "howToCite": "Cómo citar",
-    "canonical": "Canónico",
-    "markdown": "Markdown",
-    "llmsTxt": "llms.txt",
-    "agentApi": "Agent API",
     "openInExplorer": "Abrir en el mapa",
     "otherSource": "Otra fuente",
     "onTheMap": "En el mapa",
@@ -187,7 +185,8 @@
     "submit": "Enviar localización",
     "submitting": "Enviando…",
     "success": "Gracias — tu envío está pendiente de revisión.",
-    "error": "No se pudo enviar. Inténtalo de nuevo."
+    "error": "No se pudo enviar. Inténtalo de nuevo.",
+    "prefillNote": "Estás añadiendo una localización de rodaje para «{title}»."
   },
   "Developers": {
     "backToMap": "Volver al mapa",
@@ -254,5 +253,11 @@
     "copied": "Copied",
     "share": "Share",
     "openInstagram": "Instagram"
+  },
+  "Title": {
+    "addLocation": "Añadir una localización",
+    "noLocationTitle": "Aún no hay localizaciones de rodaje",
+    "noLocationBody": "Nadie ha marcado todavía dónde se rodó. ¿Conoces un lugar? Añádelo y se publicará tras la revisión.",
+    "locationsHeading": "Localizaciones de rodaje"
   }
 }

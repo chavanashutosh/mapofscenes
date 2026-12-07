@@ -1,0 +1,66 @@
+import {
+  index,
+  integer,
+  pgTable,
+  real,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+export const locations = pgTable(
+  "locations",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(), // movie | series
+    year: integer("year"),
+    lat: real("lat").notNull(),
+    lng: real("lng").notNull(),
+    country: text("country").notNull(),
+    summary: text("summary").notNull().default(""),
+    imageUrl: text("image_url").notNull().default(""),
+    imageCredit: text("image_credit"),
+    imageLicence: text("image_licence"),
+    posterUrl: text("poster_url"),
+    posterCredit: text("poster_credit"),
+    posterLicence: text("poster_licence"),
+    wikipediaUrls: text("wikipedia_urls"), // JSON string array
+    sourceUrls: text("source_urls"), // JSON string array
+    status: text("status").notNull().default("published"), // published | pending
+    titleQid: text("title_qid"),
+    submittedBy: text("submitted_by"),
+    submittedByEmail: text("submitted_by_email"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("locations_status_lat_lng_idx").on(t.status, t.lat, t.lng),
+    index("locations_status_country_idx").on(t.status, t.country),
+    index("locations_status_kind_idx").on(t.status, t.kind),
+    index("locations_status_year_idx").on(t.status, t.year),
+    index("locations_title_qid_idx").on(t.titleQid),
+    index("locations_title_idx").on(t.title),
+    index("locations_name_idx").on(t.name),
+  ],
+);
+
+export const titles = pgTable(
+  "titles",
+  {
+    qid: text("qid").primaryKey(),
+    title: text("title").notNull(),
+    originalTitle: text("original_title"),
+    kind: text("kind").notNull(), // movie | series
+    year: integer("year"),
+    country: text("country"),
+    posterFile: text("poster_file"),
+    sitelinks: integer("sitelinks").notNull().default(0),
+    searchText: text("search_text").notNull().default(""),
+  },
+  (t) => [
+    index("titles_search_text_idx").on(t.searchText),
+    index("titles_kind_idx").on(t.kind),
+  ],
+);

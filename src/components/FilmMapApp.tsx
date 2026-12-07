@@ -8,6 +8,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -18,7 +19,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import LocationList from "@/components/LocationList";
 import LocationPanel from "@/components/LocationPanel";
 import MapLoadingStatus from "@/components/MapLoadingStatus";
-import type { MapInsets } from "@/components/MapView";
+import type { MapFeatureCollection, MapInsets } from "@/components/MapView";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import SearchBox, {
   type CountryEntry,
@@ -28,11 +29,6 @@ import SearchBox, {
 import {
   boundsOf,
   filmKey,
-  filterLocations,
-  groupByFilm,
-  groupByPlace,
-  sortFilmGroups,
-  sortPlaceGroups,
   type BrowseMode,
   type FilmGroup,
   type PlaceGroup,
@@ -40,14 +36,11 @@ import {
 import {
   PAGE_SIZE,
   pageCount,
-  pageSlice,
   rangeBounds,
-  uniqueCountries,
   type SortOption,
   type ViewMode,
 } from "@/lib/list-controls";
 import type { MediaFilter } from "@/lib/media";
-import { decodeCompact, type CompactPayload } from "@/lib/compact";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -61,31 +54,78 @@ type Props = {
   initialLocation?: FilmLocation | null;
 };
 
-const EMPTY: FilmLocation[] = [];
+type Bounds = { west: number; south: number; east: number; north: number };
 
-/** Loads every pin in the compact format once, after the page has opened. */
-function useMapPoints() {
-  const [state, setState] = useState<{ locations: FilmLocation[]; status: "loading" | "ready" | "error" }>(
-    { locations: EMPTY, status: "loading" },
-  );
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/map/points")
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json() as Promise<CompactPayload>;
-      })
-      .then((payload) => {
-        if (!cancelled) setState({ locations: decodeCompact(payload), status: "ready" });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ locations: EMPTY, status: "error" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return state;
+type MetaState = {
+  total: number;
+  kindCounts: { all: number; movie: number; series: number };
+  yearBounds: [number, number];
+  countries: CountryEntry[];
+  yearHistogram: Record<string, number>;
+};
+
+const EMPTY_META: MetaState = {
+  total: 0,
+  kindCounts: { all: 0, movie: 0, series: 0 },
+  yearBounds: [1900, new Date().getFullYear()],
+  countries: [],
+  yearHistogram: {},
+};
+
+function subscribeResize(callback: () => void) {
+  window.addEventListener("resize", callback);
+  return () => window.removeEventListener("resize", callback);
+}
+
+function useViewport() {
+  const width = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1280);
+  const height = useSyncExternalStore(subscribeResize, () => window.innerHeight, () => 800);
+  return { width, height };
+}
+
+function filtersToParams(opts: {
+  query: string;
+  kindFilter: "all" | LocationKind;
+  countryFilter: string;
+  mediaFilter: MediaFilter;
+  yearRange: [number, number] | null;
+  yearBounds: [number, number];
+}) {
+  const params = new URLSearchParams();
+  if (opts.query.trim()) params.set("q", opts.query.trim());
+  if (opts.kindFilter !== "all") params.set("kind", opts.kindFilter);
+  if (opts.countryFilter !== "all") params.set("country", opts.countryFilter);
+  if (opts.mediaFilter !== "all") params.set("media", opts.mediaFilter);
+  if (opts.yearRange) {
+    params.set("yearMin", String(opts.yearRange[0]));
+    params.set("yearMax", String(opts.yearRange[1]));
+  }
+  return params;
+}
+
+function featuresToLocations(fc: MapFeatureCollection | null): FilmLocation[] {
+  if (!fc) return [];
+  const out: FilmLocation[] = [];
+  for (const feature of fc.features) {
+    const props = feature.properties as Record<string, unknown> | null;
+    if (!props || props.cluster || feature.geometry.type !== "Point") continue;
+    const [lng, lat] = feature.geometry.coordinates as [number, number];
+    out.push({
+      id: String(props.id),
+      name: String(props.name ?? ""),
+      title: String(props.title ?? ""),
+      kind: props.kind === "series" ? "series" : "movie",
+      year: Number(props.year) || undefined,
+      lat,
+      lng,
+      country: String(props.country ?? ""),
+      summary: "",
+      imageUrl: String(props.imageUrl ?? ""),
+      posterUrl: String(props.posterUrl ?? "") || undefined,
+      status: "published",
+    });
+  }
+  return out;
 }
 
 /** Summary, credits and links for the open pin, fetched on demand. */
@@ -109,21 +149,8 @@ function useLocationDetail(id: string | null, initial: FilmLocation | null) {
   return id ? details[id] ?? null : null;
 }
 
-type Bounds = { west: number; south: number; east: number; north: number };
-
-function subscribeResize(callback: () => void) {
-  window.addEventListener("resize", callback);
-  return () => window.removeEventListener("resize", callback);
-}
-
-function useViewport() {
-  const width = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1280);
-  const height = useSyncExternalStore(subscribeResize, () => window.innerHeight, () => 800);
-  return { width, height };
-}
-
-/** Bounds that ignore far-flung outliers (overseas territories, bad geocodes). */
 function robustBounds(locations: FilmLocation[]): Bounds | null {
+  if (locations.length === 0) return null;
   if (locations.length < 8) return boundsOf(locations);
   const lats = locations.map((l) => l.lat).sort((a, b) => a - b);
   const lngs = locations.map((l) => l.lng).sort((a, b) => a - b);
@@ -136,8 +163,6 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const tChrome = useTranslations("Chrome");
   const tList = useTranslations("List");
   const tLocation = useTranslations("Location");
-
-  const { locations, status: pointsStatus } = useMapPoints();
 
   const [browseMode, setBrowseMode] = useState<BrowseMode>("films");
   const [query, setQuery] = useState("");
@@ -162,135 +187,208 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const [adhocPlace, setAdhocPlace] = useState<PlaceGroup | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
 
+  const [mapView, setMapView] = useState<{ bounds: Bounds; zoom: number } | null>(null);
+  const [featureCollection, setFeatureCollection] = useState<MapFeatureCollection | null>(null);
+  const [pointsStatus, setPointsStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [mapPointCount, setMapPointCount] = useState(0);
+  const [meta, setMeta] = useState<MetaState>(EMPTY_META);
+  const [filmGroups, setFilmGroups] = useState<FilmGroup[]>([]);
+  const [placeGroups, setPlaceGroups] = useState<PlaceGroup[]>([]);
+  const [groupsTotal, setGroupsTotal] = useState(0);
+  const [searchPlaces, setSearchPlaces] = useState<PlaceEntry[]>([]);
+  const [searchCountries, setSearchCountries] = useState<CountryEntry[]>([]);
+
+  const deferredQuery = useDeferredValue(query);
+  const { width, height } = useViewport();
+  const isMobile = width < 768;
+  const fetchSeq = useRef(0);
+
   useEffect(() => {
     const id = window.setTimeout(() => setTourOpen(true), 700);
     return () => window.clearTimeout(id);
   }, []);
 
-  const deferredQuery = useDeferredValue(query);
-  const { width, height } = useViewport();
-  const isMobile = width < 768;
-
-  const handleTourStep = useCallback(
-    (stepId: TourStepId) => {
-      if (stepId === "browse" && isMobile) {
-        setListOpen(true);
-      }
-    },
-    [isMobile],
-  );
-
-  // ---- Static indexes (computed once per dataset) -------------------------
-  const countries = useMemo(() => uniqueCountries(locations), [locations]);
-  const allFilmGroups = useMemo(() => groupByFilm(locations), [locations]);
-  const filmGroupByKey = useMemo(
-    () => new Map(allFilmGroups.map((g) => [g.key, g])),
-    [allFilmGroups],
-  );
-  const countryEntries: CountryEntry[] = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const loc of locations) {
-      if (loc.country) counts.set(loc.country, (counts.get(loc.country) ?? 0) + 1);
-    }
-    return [...counts].map(([country, count]) => ({ country, count }));
-  }, [locations]);
-  const placeEntries: PlaceEntry[] = useMemo(() => {
-    const byName = new Map<string, PlaceEntry>();
-    for (const loc of locations) {
-      const key = `${loc.name.trim().toLowerCase()}|${loc.country.trim().toLowerCase()}`;
-      const entry = byName.get(key);
-      if (entry) entry.locations.push(loc);
-      else byName.set(key, { key, name: loc.name, country: loc.country, locations: [loc] });
-    }
-    return [...byName.values()];
-  }, [locations]);
-  const yearBounds = useMemo<[number, number]>(() => {
-    let min = Infinity;
-    let max = -Infinity;
-    for (const loc of locations) {
-      if (loc.year == null) continue;
-      min = Math.min(min, loc.year);
-      max = Math.max(max, loc.year);
-    }
-    if (!Number.isFinite(min)) return [1900, new Date().getFullYear()];
-    return [Math.floor(min / 10) * 10, max];
-  }, [locations]);
-
-  // ---- Filtering ----------------------------------------------------------
-  const kindAgnostic = useMemo(
+  const filterParams = useMemo(
     () =>
-      filterLocations(locations, {
+      filtersToParams({
         query: deferredQuery,
-        kindFilter: "all",
+        kindFilter,
         countryFilter,
         mediaFilter,
         yearRange,
+        yearBounds: meta.yearBounds,
       }),
-    [locations, deferredQuery, countryFilter, mediaFilter, yearRange],
+    [deferredQuery, kindFilter, countryFilter, mediaFilter, yearRange, meta.yearBounds],
   );
 
-  const kindCounts = useMemo(() => {
-    let movie = 0;
-    for (const loc of kindAgnostic) if (loc.kind === "movie") movie += 1;
-    return { all: kindAgnostic.length, movie, series: kindAgnostic.length - movie };
-  }, [kindAgnostic]);
+  // Meta (countries, year bounds, kind counts) — filter-aware.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams(filterParams);
+    // kind counts should be kind-agnostic for the chips
+    params.delete("kind");
+    fetch(`/api/map/meta?${params}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setMeta({
+          total: data.total ?? 0,
+          kindCounts: data.kindCounts ?? EMPTY_META.kindCounts,
+          yearBounds: data.yearBounds ?? EMPTY_META.yearBounds,
+          countries: data.countries ?? [],
+          yearHistogram: data.yearHistogram ?? {},
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [filterParams]);
 
-  const filteredLocations = useMemo(
-    () =>
-      kindFilter === "all" ? kindAgnostic : kindAgnostic.filter((l) => l.kind === kindFilter),
-    [kindAgnostic, kindFilter],
+  // Viewport features
+  useEffect(() => {
+    if (!mapView) return;
+    const seq = ++fetchSeq.current;
+    const controller = new AbortController();
+    setPointsStatus("loading");
+    const params = new URLSearchParams(filterParams);
+    const { west, south, east, north } = mapView.bounds;
+    params.set("bbox", `${west},${south},${east},${north}`);
+    params.set("zoom", String(mapView.zoom));
+    const timer = window.setTimeout(() => {
+      fetch(`/api/map/points?${params}`, { signal: controller.signal })
+        .then((res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        })
+        .then((data) => {
+          if (seq !== fetchSeq.current) return;
+          setFeatureCollection({
+            type: "FeatureCollection",
+            features: data.features ?? [],
+          });
+          setMapPointCount(Number(data.count ?? 0));
+          setPointsStatus("ready");
+        })
+        .catch(() => {
+          if (seq !== fetchSeq.current) return;
+          setPointsStatus("error");
+        });
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [mapView, filterParams]);
+
+  // Sidebar list (server-paginated groups)
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams(filterParams);
+    params.set("browse", browseMode);
+    params.set("sort", sort);
+    params.set("page", String(page));
+    fetch(`/api/map/list?${params}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setGroupsTotal(Number(data.total ?? 0));
+        if (browseMode === "films") {
+          setFilmGroups(
+            (data.groups ?? []).map((g: FilmGroup) => ({
+              ...g,
+              kind: (g.kind === "series" ? "series" : "movie") as LocationKind,
+            })),
+          );
+          setPlaceGroups([]);
+        } else {
+          setPlaceGroups(data.groups ?? []);
+          setFilmGroups([]);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [filterParams, browseMode, sort, page]);
+
+  // Search suggestions for places/countries
+  useEffect(() => {
+    const q = deferredQuery.trim();
+    if (q.length < 1) {
+      setSearchPlaces([]);
+      setSearchCountries([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(`/api/map/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          setSearchPlaces(data.places ?? []);
+          setSearchCountries(
+            (data.countries ?? []).map((c: CountryEntry & { bounds?: Bounds }) => ({
+              country: c.country,
+              count: c.count,
+            })),
+          );
+        })
+        .catch(() => {});
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [deferredQuery]);
+
+  const viewportLocations = useMemo(
+    () => featuresToLocations(featureCollection),
+    [featureCollection],
   );
 
+  const countries = useMemo(
+    () => meta.countries.map((c) => c.country),
+    [meta.countries],
+  );
+  const yearBounds = meta.yearBounds;
+  const kindCounts = meta.kindCounts;
   const yearHistogram = useMemo(() => {
-    const yearless = filterLocations(locations, {
-      query: deferredQuery,
-      kindFilter,
-      countryFilter,
-      mediaFilter,
-      yearRange: null,
-    });
     const hist = new Map<number, number>();
-    for (const loc of yearless) {
-      if (loc.year == null) continue;
-      const decade = Math.floor(loc.year / 10) * 10;
-      hist.set(decade, (hist.get(decade) ?? 0) + 1);
+    for (const [k, v] of Object.entries(meta.yearHistogram)) {
+      hist.set(Number(k), Number(v));
     }
     return hist;
-  }, [locations, deferredQuery, kindFilter, countryFilter, mediaFilter]);
+  }, [meta.yearHistogram]);
 
-  const filmGroupsAll = useMemo(
-    () => (browseMode === "films" ? sortFilmGroups(groupByFilm(filteredLocations), sort) : []),
-    [filteredLocations, sort, browseMode],
-  );
-  const placeGroupsAll = useMemo(
-    () => (browseMode === "places" ? sortPlaceGroups(groupByPlace(filteredLocations), sort) : []),
-    [filteredLocations, sort, browseMode],
-  );
-
-  const groupsTotal = browseMode === "films" ? filmGroupsAll.length : placeGroupsAll.length;
   const totalPages = pageCount(groupsTotal, PAGE_SIZE);
   const safePage = Math.min(page, totalPages);
-  const filmGroups = useMemo(() => pageSlice(filmGroupsAll, safePage, PAGE_SIZE), [filmGroupsAll, safePage]);
-  const placeGroups = useMemo(() => pageSlice(placeGroupsAll, safePage, PAGE_SIZE), [placeGroupsAll, safePage]);
-
   const { start, end } = rangeBounds(groupsTotal, safePage, PAGE_SIZE);
-  const showing = groupsTotal === 0
-    ? tList("zeroLocations")
-    : tList("showingRange", { start, end, total: groupsTotal });
+  const showing =
+    groupsTotal === 0
+      ? tList("zeroLocations")
+      : tList("showingRange", { start, end, total: groupsTotal });
 
-  // ---- Selection ----------------------------------------------------------
-  const selectedFilm = selectedFilmKey ? filmGroupByKey.get(selectedFilmKey) ?? null : null;
+  const selectedFilm =
+    selectedFilmKey
+      ? filmGroups.find((g) => g.key === selectedFilmKey) ?? null
+      : null;
   const selectedPlace = selectedPlaceKey
     ? adhocPlace?.key === selectedPlaceKey
       ? adhocPlace
-      : placeGroupsAll.find((g) => g.key === selectedPlaceKey) ?? null
+      : placeGroups.find((g) => g.key === selectedPlaceKey) ?? null
     : null;
-  const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
+
   const selectedDetail = useLocationDetail(selectedLocationId, initialLocation);
-  const selectedLite = selectedLocationId ? locationById.get(selectedLocationId) ?? null : null;
+  const selectedLite = selectedLocationId
+    ? viewportLocations.find((l) => l.id === selectedLocationId) ??
+      filmGroups.flatMap((g) => g.locations).find((l) => l.id === selectedLocationId) ??
+      placeGroups.flatMap((g) => g.locations).find((l) => l.id === selectedLocationId) ??
+      null
+    : null;
   const selectedLocation = selectedDetail ?? selectedLite;
   const related = selectedLocation
-    ? filmGroupByKey.get(filmKey(selectedLocation))?.locations ?? []
+    ? filmGroups.find((g) => g.locations.some((l) => l.id === selectedLocation.id))
+        ?.locations ??
+      (selectedFilm?.locations.some((l) => l.id === selectedLocation.id)
+        ? selectedFilm.locations
+        : [selectedLocation])
     : [];
 
   const selectedLocations = useMemo(() => {
@@ -299,7 +397,10 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     if (selectedPlace) return selectedPlace.locations;
     return [];
   }, [selectedLocation, selectedFilm, selectedPlace]);
-  const selectedIds = useMemo(() => selectedLocations.map((l) => l.id), [selectedLocations]);
+  const selectedIds = useMemo(
+    () => selectedLocations.map((l) => l.id),
+    [selectedLocations],
+  );
 
   const panelOpen = Boolean(selectedLocation || selectedFilm || selectedPlace);
   const sidebarVisible = !isMobile && !sidebarHidden;
@@ -318,7 +419,6 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     };
   }, [isMobile, panelOpen, sidebarVisible, width, height]);
 
-  // Keep ?loc= in the address bar so a selected spot can be shared.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (selectedLocationId) url.searchParams.set("loc", selectedLocationId);
@@ -332,7 +432,13 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // ---- Handlers -----------------------------------------------------------
+  const handleTourStep = useCallback(
+    (stepId: TourStepId) => {
+      if (stepId === "browse" && isMobile) setListOpen(true);
+    },
+    [isMobile],
+  );
+
   const resetPage = () => setPage(1);
 
   const handleBrowseModeChange = (value: BrowseMode) => {
@@ -435,12 +541,13 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const handleMapSelect = (location: FilmLocation) => {
     handleSelectLocation(location);
     const groups: { key: string; locations: FilmLocation[] }[] =
-      browseMode === "films" ? filmGroupsAll : placeGroupsAll;
+      browseMode === "films" ? filmGroups : placeGroups;
     const group = groups.find((g) => g.locations.some((l) => l.id === location.id));
     if (group) setExpandedKey(group.key);
   };
 
   const handleSearchPick = (pick: SearchPick) => {
+    if (pick.type === "catalogue") return;
     if (pick.type === "title") {
       setQuery("");
       resetPage();
@@ -491,11 +598,18 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       setCountryFilter(pick.country);
       resetPage();
       handleClosePanel();
-      const bounds = robustBounds(locations.filter((l) => l.country === pick.country));
-      if (bounds) {
-        setFlyTo(null);
-        setFlyBounds(bounds);
-      }
+      fetch(`/api/map/search?q=${encodeURIComponent(pick.country)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const hit = (data?.countries ?? []).find(
+            (c: { country: string; bounds?: Bounds }) => c.country === pick.country,
+          );
+          if (hit?.bounds) {
+            setFlyTo(null);
+            setFlyBounds(hit.bounds);
+          }
+        })
+        .catch(() => {});
     }
   };
 
@@ -534,6 +648,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   }, []);
 
   const flyZoom = selectedPlaceKey ? 10.5 : flyTo?.id === "near-me" ? 8 : 9.5;
+  const locationTotal = kindFilter === "all" ? kindCounts.all : kindCounts[kindFilter];
 
   return (
     <div
@@ -548,10 +663,10 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
             query={query}
             onQueryChange={handleQueryChange}
             onPick={handleSearchPick}
-            titles={allFilmGroups}
-            places={placeEntries}
-            countries={countryEntries}
-            matchCount={filteredLocations.length}
+            titles={[]}
+            places={searchPlaces}
+            countries={searchCountries.length ? searchCountries : meta.countries}
+            matchCount={locationTotal}
           />
         </div>
         <div className="chrome-actions" data-tour="near-contribute">
@@ -587,19 +702,26 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
       <div className={`map-stage ${listOpen ? "list-open" : ""}`} data-tour="map">
         <MapView
-          locations={filteredLocations}
+          featureCollection={featureCollection}
+          locations={viewportLocations}
           selectedIds={selectedIds}
           selectedLocations={selectedLocations}
           onSelect={handleMapSelect}
+          onViewportChange={setMapView}
           flyToLocation={flyTo}
           flyToBounds={flyBounds}
           flyZoom={flyZoom}
           insets={insets}
         />
         <div className="map-vignette" aria-hidden />
-        {pointsStatus !== "ready" && (
+        {pointsStatus === "loading" && !featureCollection && (
           <div className="toast" role="status">
-            {pointsStatus === "loading" ? tChrome("loadingPins") : tChrome("loadingPinsFailed")}
+            {tChrome("loadingPins")}
+          </div>
+        )}
+        {pointsStatus === "error" && (
+          <div className="toast" role="status">
+            {tChrome("loadingPinsFailed")}
           </div>
         )}
 
@@ -610,10 +732,12 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           <span>
             <span className="kind-dot kind-series" aria-hidden /> {tList("kindSeries")}
           </span>
-          <span className="map-legend-count">{filteredLocations.length.toLocaleString()} on map</span>
+          <span className="map-legend-count">
+            {mapPointCount.toLocaleString()} in view · {locationTotal.toLocaleString()} total
+          </span>
         </div>
 
-        {filteredLocations.length === 0 && (
+        {pointsStatus === "ready" && mapPointCount === 0 && (
           <div className="map-empty" role="status">
             <p className="map-empty-title">{tChrome("emptyInFrameTitle")}</p>
             <p>{tChrome("emptyInFrameBody")}</p>
@@ -662,7 +786,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
             page={safePage}
             totalPages={totalPages}
             groupsTotal={groupsTotal}
-            locationTotal={filteredLocations.length}
+            locationTotal={locationTotal}
             showing={showing}
             onBrowseModeChange={handleBrowseModeChange}
             onKindChange={handleKindChange}
@@ -707,7 +831,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
             <span>
               {listOpen
                 ? tLocation("map")
-                : `${tList("viewList")} · ${filteredLocations.length.toLocaleString()}`}
+                : `${tList("viewList")} · ${locationTotal.toLocaleString()}`}
             </span>
           </button>
           <button type="button" className="dock-btn dock-btn-icon" onClick={handleNearMe} aria-label={tChrome("nearMe")}>

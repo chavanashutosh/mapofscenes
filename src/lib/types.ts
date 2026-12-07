@@ -25,6 +25,8 @@ export type FilmLocation = {
   /** @deprecated Prefer sourceUrls; kept for reading legacy seed data. */
   sourceUrl?: string;
   status: LocationStatus;
+  /** Wikidata QID of the film/series in the catalogue (data/titles.json). */
+  titleQid?: string;
   submittedBy?: string;
   submittedByEmail?: string;
 };
@@ -43,6 +45,8 @@ export type ContributePayload = {
   posterUrl?: string;
   wikipediaUrls?: string[];
   sourceUrls?: string[];
+  /** Wikidata QID of the catalogue title this location belongs to. */
+  titleQid?: string;
 };
 
 export type UserRole = "admin" | "user";

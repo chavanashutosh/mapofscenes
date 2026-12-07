@@ -69,7 +69,10 @@
     "suggestions": "Suchvorschläge",
     "titles": "Titel",
     "places": "Orte",
-    "countries": "Länder"
+    "countries": "Länder",
+    "catalogue": "Alle Filme & Serien",
+    "noLocationYet": "Noch kein Drehort",
+    "catalogueCount": "{count, number} Titel im Katalog"
   },
   "List": {
     "type": "Typ",
@@ -125,11 +128,6 @@
     "poster": "Poster",
     "locationPhoto": "Ort-Foto",
     "place": "Ort",
-    "howToCite": "So zitieren",
-    "canonical": "Kanonisch",
-    "markdown": "Markdown",
-    "llmsTxt": "llms.txt",
-    "agentApi": "Agent API",
     "openInExplorer": "In der Karte öffnen",
     "otherSource": "Andere Quelle",
     "onTheMap": "Auf der Karte",
@@ -187,7 +185,8 @@
     "submit": "Ort einreichen",
     "submitting": "Wird gesendet…",
     "success": "Danke — deine Einreichung wartet auf Prüfung.",
-    "error": "Senden fehlgeschlagen. Bitte erneut versuchen."
+    "error": "Senden fehlgeschlagen. Bitte erneut versuchen.",
+    "prefillNote": "Du fügst einen Drehort für „{title}“ hinzu."
   },
   "Developers": {
     "backToMap": "Zurück zur Karte",
@@ -254,5 +253,11 @@
     "copied": "Copied",
     "share": "Share",
     "openInstagram": "Instagram"
+  },
+  "Title": {
+    "addLocation": "Drehort hinzufügen",
+    "noLocationTitle": "Noch kein Drehort",
+    "noLocationBody": "Bisher hat niemand eingetragen, wo hier gedreht wurde. Kennst du einen Ort? Füge ihn hinzu – nach der Prüfung ist er online.",
+    "locationsHeading": "Drehorte"
   }
 }

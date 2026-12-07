@@ -2933,48 +2933,6 @@ kbd {
   line-height: 1.65;
   color: var(--text-2);
 }
-.citation-block {
-  max-width: 760px;
-  margin: 4px 0 8px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.citation-heading {
-  margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  font-weight: 600;
-}
-.citation-sentence {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--text);
-}
-.citation-meta {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-3);
-  word-break: break-all;
-}
-.citation-meta a {
-  color: var(--accent-2);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.citation-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
 .developers-page .developers-main {
   gap: 28px;
 }
@@ -3080,8 +3038,6 @@ kbd {
   .detail-figure-poster {
     max-width: 200px;
   }
-  .citation-actions .solid-btn,
-  .citation-actions .ghost-btn,
   .panel-actions .solid-btn,
   .panel-actions .ghost-btn {
     min-height: 44px;
@@ -3415,4 +3371,77 @@ html[data-theme="light"] .guided-tour-spotlight {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ---- Title page (catalogue entries, located or not) -------------------- */
+.title-head {
+  display: grid;
+  gap: 1.25rem;
+  align-items: end;
+  margin-bottom: 1.5rem;
+}
+.title-head.has-poster {
+  grid-template-columns: minmax(0, 140px) 1fr;
+}
+.title-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+.title-original {
+  margin: 0.25rem 0 0.5rem;
+  font-style: italic;
+  opacity: 0.75;
+}
+.title-empty {
+  margin: 2rem auto;
+  max-width: 34rem;
+  text-align: center;
+}
+.title-empty .solid-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+.title-locations {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.title-location {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  background: color-mix(in oklab, currentColor 5%, transparent);
+}
+.title-location:hover {
+  background: color-mix(in oklab, currentColor 10%, transparent);
+}
+.search-badge-none {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.72em;
+  line-height: 1.5;
+  border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+  opacity: 0.85;
+}
+.contribute-prefill {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: color-mix(in oklab, currentColor 6%, transparent);
+}
+.title-head .form-hint {
+  margin-top: 0.75rem;
 }

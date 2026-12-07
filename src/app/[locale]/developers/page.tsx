@@ -78,7 +78,7 @@ export default async function DevelopersPage({ params }: Props) {
           <p className="form-hint">
             {t("agentApiBody", { limit: RATE_LIMIT_PER_HOUR })}
           </p>
-          <pre className="developers-code">{`GET ${absoluteUrl("/api/v1/locations")}
+          <pre className="developers-code">{`GET ${absoluteUrl("/api/v1/locations")}?limit=200&cursor=
 GET ${absoluteUrl("/api/v1/locations/{id}")}`}</pre>
           <DevelopersCheckout stripeReady={stripeReady} />
         </section>

@@ -17,16 +17,8 @@ const MapView = dynamic(() => import("@/components/MapView"), {
   ),
 });
 
-type CitationProps = {
-  sentence: string;
-  canonicalUrl: string;
-  markdownUrl: string;
-  llmsUrl: string;
-};
-
 type Props = {
   location: FilmLocation;
-  citation: CitationProps;
 };
 
 function DetailImage({
@@ -53,7 +45,7 @@ function DetailImage({
   );
 }
 
-export default function LocationDetailView({ location, citation }: Props) {
+export default function LocationDetailView({ location }: Props) {
   const tLocation = useTranslations("Location");
   const tList = useTranslations("List");
   const tAuth = useTranslations("Auth");
@@ -83,26 +75,6 @@ export default function LocationDetailView({ location, citation }: Props) {
           {location.name}
           <span className="panel-country"> · {location.country}</span>
         </p>
-
-        <section className="citation-block" aria-label={tLocation("howToCite")}>
-          <h2 className="citation-heading">{tLocation("howToCite")}</h2>
-          <p className="citation-sentence">{citation.sentence}</p>
-          <p className="citation-meta">
-            {tLocation("canonical")}:{" "}
-            <a href={citation.canonicalUrl}>{citation.canonicalUrl}</a>
-          </p>
-          <div className="citation-actions">
-            <a href={citation.markdownUrl} className="ghost-btn">
-              {tLocation("markdown")}
-            </a>
-            <a href={citation.llmsUrl} className="ghost-btn">
-              {tLocation("llmsTxt")}
-            </a>
-            <Link href="/developers" className="ghost-btn">
-              {tLocation("agentApi")}
-            </Link>
-          </div>
-        </section>
 
         <div className={`detail-media ${hasPoster ? "is-split" : ""}`}>
           <figure className="detail-figure">

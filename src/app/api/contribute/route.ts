@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { findNearbyDuplicate } from "@/lib/duplicates";
 import {
   isHttpUrl,
   isWikipediaUrl,
@@ -8,8 +7,7 @@ import {
 } from "@/lib/links";
 import {
   addSubmission,
-  getAllLocations,
-  getSubmissions,
+  findNearbyDuplicateInDb,
 } from "@/lib/locations";
 import type { ContributePayload, LocationKind } from "@/lib/types";
 
@@ -117,6 +115,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const titleQid =
+    typeof body.titleQid === "string" && /^Q\d{1,12}$/.test(body.titleQid.trim())
+      ? body.titleQid.trim()
+      : undefined;
+
   const wikipediaUrls = readLinkList(body, "wikipediaUrls", "wikipediaUrl");
   const sourceUrls = readLinkList(body, "sourceUrls", "sourceUrl");
 
@@ -138,14 +141,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const [published, pending] = await Promise.all([
-    getAllLocations(),
-    getSubmissions(),
-  ]);
-  const duplicate = findNearbyDuplicate(
-    { title, lat, lng },
-    [...published, ...pending],
-  );
+  const duplicate = await findNearbyDuplicateInDb({ title, lat, lng });
   if (duplicate) {
     return NextResponse.json(
       {
@@ -172,6 +168,7 @@ export async function POST(request: Request) {
       posterUrl,
       wikipediaUrls: wikipediaUrls.length ? wikipediaUrls : undefined,
       sourceUrls: sourceUrls.length ? sourceUrls : undefined,
+      titleQid,
     },
     { id: user.id, email: user.email },
   );

@@ -53,11 +53,17 @@ const initial: FormState = {
 
 type Props = {
   user: PublicUser;
+  /** Title picked from the catalogue ("Add a location" on a title page). */
+  prefill?: { title: string; kind: LocationKind; year: string; titleQid: string };
 };
 
-export default function ContributeForm({ user }: Props) {
+export default function ContributeForm({ user, prefill }: Props) {
   const t = useTranslations("Contribute");
-  const [form, setForm] = useState<FormState>(initial);
+  const [form, setForm] = useState<FormState>(() =>
+    prefill
+      ? { ...initial, title: prefill.title, kind: prefill.kind, year: prefill.year }
+      : initial,
+  );
   const [status, setStatus] = useState<"idle" | "saving" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
 
@@ -115,6 +121,10 @@ export default function ContributeForm({ user }: Props) {
           name: form.name,
           title: form.title,
           kind: form.kind,
+          titleQid:
+            prefill?.titleQid && form.title.trim() === prefill.title.trim()
+              ? prefill.titleQid
+              : undefined,
           year: form.year ? Number(form.year) : undefined,
           country: form.country,
           summary: form.summary,
@@ -205,6 +215,11 @@ export default function ContributeForm({ user }: Props) {
       </div>
 
       <div className="contribute-grid">
+        {prefill?.title && (
+          <p className="contribute-prefill" role="note">
+            {t("prefillNote", { title: prefill.title })}
+          </p>
+        )}
         <form className="contribute-form" onSubmit={onSubmit}>
           <fieldset className="form-section">
             <legend>

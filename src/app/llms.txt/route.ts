@@ -1,11 +1,13 @@
-import { getPublishedLocations } from "@/lib/locations";
+import { countPublishedLocations, getPublishedSample } from "@/lib/locations";
 import { absoluteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const locations = await getPublishedLocations();
-  const sample = locations.slice(0, 40);
+  const [sample, total] = await Promise.all([
+    getPublishedSample(40),
+    countPublishedLocations(),
+  ]);
 
   const lines: string[] = [
     "# Map of Scenes",
@@ -39,10 +41,10 @@ export async function GET() {
     );
   }
 
-  if (locations.length > sample.length) {
+  if (total > sample.length) {
     lines.push(
       "",
-      `…and ${locations.length - sample.length} more published locations. Full enumeration: ${absoluteUrl("/sitemap.xml")}.`,
+      `…and ${total - sample.length} more published locations. Full enumeration: ${absoluteUrl("/sitemap.xml")}.`,
     );
   }
 

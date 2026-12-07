@@ -6,7 +6,7 @@ import {
   toPublicLocation,
   touchApiKey,
 } from "@/lib/api-keys";
-import { getPublishedLocations } from "@/lib/locations";
+import { getPublishedPage } from "@/lib/locations";
 import { absoluteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -38,9 +38,19 @@ export async function GET(request: Request) {
   }
 
   await touchApiKey(key.id);
-  const locations = await getPublishedLocations();
+
+  const url = new URL(request.url);
+  const limit = Number(url.searchParams.get("limit") ?? "200");
+  const cursor = url.searchParams.get("cursor");
+  const page = await getPublishedPage({
+    limit: Number.isFinite(limit) ? limit : 200,
+    cursor,
+  });
+
   return NextResponse.json({
-    count: locations.length,
-    locations: locations.map(toPublicLocation),
+    count: page.locations.length,
+    total: page.total,
+    nextCursor: page.nextCursor,
+    locations: page.locations.map(toPublicLocation),
   });
 }

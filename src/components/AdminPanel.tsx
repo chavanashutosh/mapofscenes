@@ -112,6 +112,7 @@ export default function AdminPanel({
                     <span className="admin-card-meta">
                       {sub.name} · {sub.country}
                       {sub.year ? ` · ${sub.year}` : ""}
+                      {sub.titleQid ? ` · ${sub.titleQid}` : ""}
                       {` · ${sub.kind}`}
                     </span>
                     <span className="admin-card-meta">

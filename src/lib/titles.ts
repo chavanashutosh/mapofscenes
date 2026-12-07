@@ -1,0 +1,119 @@
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { getDb } from "./db/client";
+import { getLocationsForTitle } from "./locations";
+import { locations, titles } from "./db/schema";
+import type { FilmLocation, LocationKind } from "./types";
+
+const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+
+export type TitleEntry = {
+  qid: string;
+  title: string;
+  originalTitle?: string;
+  kind: LocationKind;
+  year?: number;
+  country?: string;
+  posterUrl?: string;
+  locationCount: number;
+};
+
+export function normalizeTitle(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function posterUrlFromFile(file: string | null | undefined): string | undefined {
+  if (!file?.trim()) return undefined;
+  return COMMONS + encodeURIComponent(file.replace(/ /g, "_"));
+}
+
+async function locationCountsByQid(qids: string[]): Promise<Map<string, number>> {
+  if (!qids.length) return new Map();
+  const db = getDb();
+  const rows = await db
+    .select({
+      qid: locations.titleQid,
+      n: count(),
+    })
+    .from(locations)
+    .where(
+      and(eq(locations.status, "published"), inArray(locations.titleQid, qids)),
+    )
+    .groupBy(locations.titleQid);
+  return new Map(
+    rows
+      .filter((r) => r.qid)
+      .map((r) => [r.qid as string, Number(r.n)]),
+  );
+}
+
+function toEntry(
+  row: typeof titles.$inferSelect,
+  locationCount: number,
+): TitleEntry {
+  return {
+    qid: row.qid,
+    title: row.title,
+    originalTitle: row.originalTitle || undefined,
+    kind: row.kind as LocationKind,
+    year: row.year ?? undefined,
+    country: row.country || undefined,
+    posterUrl: posterUrlFromFile(row.posterFile),
+    locationCount,
+  };
+}
+
+export async function searchTitles(query: string, limit = 8): Promise<TitleEntry[]> {
+  const q = normalizeTitle(query);
+  if (!q) return [];
+  const db = getDb();
+  const pattern = `%${q.replace(/[%_]/g, "\\$&")}%`;
+  const rows = await db
+    .select()
+    .from(titles)
+    .where(sql`${titles.searchText} ILIKE ${pattern} ESCAPE '\\'`)
+    .orderBy(desc(titles.sitelinks), asc(titles.title))
+    .limit(Math.min(Math.max(limit, 1), 25) * 4);
+
+  // Prefer exact / prefix matches, then titles that already have locations.
+  const qids = rows.map((r) => r.qid);
+  const counts = await locationCountsByQid(qids);
+
+  const scored = rows.map((row) => {
+    const n = row.searchText;
+    const t = normalizeTitle(row.title);
+    const tier = t === q ? 0 : t.startsWith(q) ? 1 : n.includes(q) ? 2 : 3;
+    const located = counts.get(row.qid) ?? 0;
+    const score = tier * 1e6 - (located > 0 ? 5e5 : 0) - Math.min(row.sitelinks, 4e5);
+    return { row, score, located };
+  });
+  scored.sort((a, b) => a.score - b.score || a.row.title.length - b.row.title.length);
+  return scored.slice(0, limit).map((x) => toEntry(x.row, x.located));
+}
+
+export async function getTitle(
+  qid: string,
+): Promise<{ title: TitleEntry; locations: FilmLocation[] } | null> {
+  const db = getDb();
+  const [row] = await db.select().from(titles).where(eq(titles.qid, qid)).limit(1);
+  if (!row) return null;
+  const locs = await getLocationsForTitle(qid);
+  return { title: toEntry(row, locs.length), locations: locs };
+}
+
+export async function getCatalogueStats(): Promise<{ titles: number; located: number }> {
+  const db = getDb();
+  const [titleCount] = await db.select({ n: count() }).from(titles);
+  const [located] = await db
+    .select({ n: sql<number>`COUNT(DISTINCT ${locations.titleQid})` })
+    .from(locations)
+    .where(and(eq(locations.status, "published"), isNotNull(locations.titleQid)));
+  return {
+    titles: Number(titleCount?.n ?? 0),
+    located: Number(located?.n ?? 0),
+  };
+}

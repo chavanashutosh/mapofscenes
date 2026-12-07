@@ -69,7 +69,10 @@
     "suggestions": "Návrhy vyhľadávania",
     "titles": "Tituly",
     "places": "Miesta",
-    "countries": "Krajiny"
+    "countries": "Krajiny",
+    "catalogue": "Všetky filmy a seriály",
+    "noLocationYet": "Zatiaľ bez miesta",
+    "catalogueCount": "{count, number} titulov v katalógu"
   },
   "List": {
     "type": "Typ",
@@ -125,11 +128,6 @@
     "poster": "Plagát",
     "locationPhoto": "Foto lokácie",
     "place": "Miesto",
-    "howToCite": "Ako citovať",
-    "canonical": "Kanonické",
-    "markdown": "Markdown",
-    "llmsTxt": "llms.txt",
-    "agentApi": "Agent API",
     "openInExplorer": "Otvoriť v mape",
     "otherSource": "Iný zdroj",
     "onTheMap": "Na mape",
@@ -187,7 +185,8 @@
     "submit": "Odoslať lokáciu",
     "submitting": "Odosielam…",
     "success": "Ďakujeme — váš príspevok čaká na schválenie.",
-    "error": "Nepodarilo sa odoslať. Skúste znova."
+    "error": "Nepodarilo sa odoslať. Skúste znova.",
+    "prefillNote": "Pridávate miesto nakrúcania pre „{title}“."
   },
   "Developers": {
     "backToMap": "Späť na mapu",
@@ -254,5 +253,11 @@
     "copied": "Copied",
     "share": "Share",
     "openInstagram": "Instagram"
+  },
+  "Title": {
+    "addLocation": "Pridať miesto",
+    "noLocationTitle": "Zatiaľ žiadne miesto nakrúcania",
+    "noLocationBody": "Zatiaľ nikto nezaznamenal, kde sa nakrúcalo. Poznáte miesto? Pridajte ho a po kontrole sa zverejní.",
+    "locationsHeading": "Miesta nakrúcania"
   }
 }

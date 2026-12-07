@@ -8,7 +8,8 @@ Inspired by the *idea* of film-location discovery sites — **not** scraped from
 
 - Next.js (App Router) + TypeScript + Tailwind CSS
 - MapLibre GL JS on OpenFreeMap tiles
-- JSON files under `data/` for published locations, submissions, users, and Agent API keys
+- **Postgres** (Drizzle ORM) for locations + titles — viewport map queries scale to 500k+ rows
+- JSON files under `data/` for submissions, users, sessions, and Agent API keys
 - Cloudflare AI Crawl Control / Agent Readiness (primary monetization)
 - Optional Stripe Agent API (off by default — humans are never charged)
 - Deploy: Orbytals (Dokploy) behind Cloudflare DNS
@@ -17,11 +18,29 @@ Inspired by the *idea* of film-location discovery sites — **not** scraped from
 
 ```bash
 npm install
-cp .env.example .env.local   # set NEXT_PUBLIC_APP_URL
+cp .env.example .env.local   # set NEXT_PUBLIC_APP_URL + DATABASE_URL
+npm run db:up                # Postgres on localhost:5433
+npm run db:import            # load data/locations.json + titles.json
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+### Database
+
+| Command | Purpose |
+|---------|---------|
+| `npm run db:up` | Start Postgres via Docker Compose (port **5433**) |
+| `npm run db:push` | Push Drizzle schema (optional; import also creates tables) |
+| `npm run db:import` | One-shot import from `data/*.json` into Postgres |
+
+`DATABASE_URL` is required at runtime. Example:
+
+```
+DATABASE_URL=postgres://mapofscenes:mapofscenes@127.0.0.1:5433/mapofscenes
+```
+
+On Dokploy: attach a Postgres service, set `DATABASE_URL`, run `npm run db:import` once against that database (or bake import into your release job). Mount `/app/data` only for submissions/users/api-keys JSON.
 
 ## Agent discovery & monetization
 
@@ -32,29 +51,31 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Also:
 
-- `/llms.txt`, `/sitemap.xml`, `/locations/{id}`, `/locations/{id}.md`, `Accept: text/markdown`
+- `/llms.txt`, `/sitemap.xml` (chunked), `/locations/{id}`, `/locations/{id}.md`, `Accept: text/markdown`
 - `/.well-known/api-catalog` — RFC 9727 discovery
-- `GET /api/locations` — free sample (20 rows)
-- `/api/map/points` — browser map pin feed (not for scrapers)
-- Optional Stripe bulk API: [docs/stripe-agent-api.md](docs/stripe-agent-api.md)
+- `GET /api/locations` — free sample (SQL `LIMIT`)
+- `GET /api/map/points?bbox=&zoom=` — browser viewport feed (not for scrapers)
+- Optional Stripe bulk API: [docs/stripe-agent-api.md](docs/stripe-agent-api.md) — `GET /api/v1/locations?limit=&cursor=`
 - Cloudflare Web Analytics: set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy when using the beacon
 - Instagram: set `NEXT_PUBLIC_INSTAGRAM_URL` (and optional `INSTAGRAM_APP_*` for admin publishing). See [docs/instagram.md](docs/instagram.md)
 
 ## Data
 
-| File | Purpose |
-|------|---------|
-| `data/locations.json` | Published locations shown on the map |
+| Store | Purpose |
+|-------|---------|
+| Postgres `locations` | Published (+ approved) map locations |
+| Postgres `titles` | Film/series catalogue for search |
 | `data/submissions.json` | Pending user contributions |
 | `data/users.json` / `data/sessions.json` | Auth |
 | `data/api-keys.json` | Hashed Agent API keys |
 | `data/instagram-auth.json` | Instagram long-lived token (gitignored) |
+| `data/locations.json` | Seed / import source (not read at runtime) |
 
 Promote submissions via **Admin** (`/admin`) when signed in as an admin.
 
 ## Contribute flow
 
-`/contribute` requires login. Posts go to `POST /api/contribute` and stay `pending` until an admin approves them.
+`/contribute` requires login. Posts go to `POST /api/contribute` and stay `pending` until an admin approves them into Postgres.
 
 ## Scripts
 
@@ -63,6 +84,8 @@ npm run dev      # development server
 npm run build    # production build
 npm run start    # run production build
 npm run lint     # eslint
+npm run db:up    # local Postgres
+npm run db:import
 ```
 
 ## Image & poster credits

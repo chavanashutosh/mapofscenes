@@ -1,6 +1,8 @@
-import { createHash } from "crypto";
-import { encodeCompact } from "@/lib/compact";
-import { getDataVersion, getPublishedLocations } from "@/lib/locations";
+import {
+  countPublishedLocations,
+  queryMapFeatures,
+} from "@/lib/locations";
+import { parseBBox, parseMapFilters } from "@/lib/db/filters";
 import {
   isBrowserMapRequest,
   mapPointsForbiddenResponse,
@@ -8,27 +10,38 @@ import {
 
 export const dynamic = "force-dynamic";
 
-let memo: { version: string; body: string; etag: string } | null = null;
-
-/** Every published pin in the compact map format (see lib/compact.ts). */
+/** Viewport pin/cluster feed for the browser map (not a bulk dump). */
 export async function GET(request: Request) {
   if (!isBrowserMapRequest(request)) {
     return mapPointsForbiddenResponse();
   }
 
-  const version = await getDataVersion();
-  if (!memo || memo.version !== version) {
-    const body = JSON.stringify(encodeCompact(await getPublishedLocations()));
-    const etag = `"${createHash("sha1").update(version).digest("hex").slice(0, 16)}"`;
-    memo = { version, body, etag };
+  const url = new URL(request.url);
+  const bbox = parseBBox(url.searchParams.get("bbox"));
+  if (!bbox) {
+    return Response.json(
+      { error: "bbox=west,south,east,north is required" },
+      { status: 400 },
+    );
   }
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "private, max-age=0, must-revalidate",
-    ETag: memo.etag,
-  };
-  if (request.headers.get("if-none-match") === memo.etag) {
-    return new Response(null, { status: 304, headers });
+
+  const zoom = Number(url.searchParams.get("zoom") ?? "2");
+  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 22) {
+    return Response.json({ error: "Invalid zoom" }, { status: 400 });
   }
-  return new Response(memo.body, { headers });
+
+  const filters = parseMapFilters(url.searchParams);
+  const [features, total] = await Promise.all([
+    queryMapFeatures({ bbox, zoom, filters }),
+    countPublishedLocations(filters),
+  ]);
+
+  return Response.json(
+    { ...features, totalPublished: total },
+    {
+      headers: {
+        "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
+      },
+    },
+  );
 }

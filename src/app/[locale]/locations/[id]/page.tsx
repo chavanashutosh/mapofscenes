@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import LocationDetailView from "@/components/LocationDetailView";
 import { citationBlock, locationJsonLd } from "@/lib/citation";
 import { getPublishedLocationById } from "@/lib/locations";
-import { absoluteUrl, getSiteUrl } from "@/lib/site";
+import { getSiteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +61,6 @@ export default async function LocationDetailPage({ params }: Props) {
   const location = await getPublishedLocationById(id);
   if (!location) notFound();
 
-  const cite = citationBlock(location);
   const jsonLd = locationJsonLd(location);
 
   return (
@@ -70,15 +69,7 @@ export default async function LocationDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <LocationDetailView
-        location={location}
-        citation={{
-          sentence: cite.sentence,
-          canonicalUrl: cite.canonicalUrl,
-          markdownUrl: cite.markdownUrl,
-          llmsUrl: absoluteUrl("/llms.txt"),
-        }}
-      />
+      <LocationDetailView location={location} />
     </>
   );
 }

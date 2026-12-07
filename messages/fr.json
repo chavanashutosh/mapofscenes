@@ -69,7 +69,10 @@
     "suggestions": "Suggestions de recherche",
     "titles": "Titres",
     "places": "Lieux",
-    "countries": "Pays"
+    "countries": "Pays",
+    "catalogue": "Tous les films et séries",
+    "noLocationYet": "Pas encore de lieu",
+    "catalogueCount": "{count, number} titres au catalogue"
   },
   "List": {
     "type": "Type",
@@ -125,11 +128,6 @@
     "poster": "Affiche",
     "locationPhoto": "Photo du lieu",
     "place": "Lieu",
-    "howToCite": "Comment citer",
-    "canonical": "Canonique",
-    "markdown": "Markdown",
-    "llmsTxt": "llms.txt",
-    "agentApi": "Agent API",
     "openInExplorer": "Ouvrir sur la carte",
     "otherSource": "Autre source",
     "onTheMap": "Sur la carte",
@@ -187,7 +185,8 @@
     "submit": "Envoyer le lieu",
     "submitting": "Envoi…",
     "success": "Merci — votre contribution est en attente de validation.",
-    "error": "Échec de l’envoi. Réessayez."
+    "error": "Échec de l’envoi. Réessayez.",
+    "prefillNote": "Vous ajoutez un lieu de tournage pour « {title} »."
   },
   "Developers": {
     "backToMap": "Retour à la carte",
@@ -254,5 +253,11 @@
     "copied": "Copied",
     "share": "Share",
     "openInstagram": "Instagram"
+  },
+  "Title": {
+    "addLocation": "Ajouter un lieu",
+    "noLocationTitle": "Pas encore de lieu de tournage",
+    "noLocationBody": "Personne n’a encore indiqué où ce titre a été tourné. Vous connaissez un lieu ? Ajoutez-le : il sera publié après vérification.",
+    "locationsHeading": "Lieux de tournage"
   }
 }

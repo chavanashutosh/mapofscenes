@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { IconClose, IconFilm, IconGlobe, IconPin, IconSearch, IconTv } from "@/components/Icons";
+import { useRouter } from "@/i18n/navigation";
 import type { FilmGroup } from "@/lib/catalog";
 import { sizedImage } from "@/lib/media";
 import type { FilmLocation } from "@/lib/types";
@@ -24,8 +25,21 @@ export type PlaceEntry = {
   locations: FilmLocation[];
 };
 
+/** A catalogue hit from /api/titles/search (may have no location yet). */
+export type CatalogueHit = {
+  qid: string;
+  title: string;
+  originalTitle?: string;
+  kind: "movie" | "series";
+  year?: number;
+  country?: string;
+  posterUrl?: string;
+  locationCount: number;
+};
+
 export type SearchPick =
   | { type: "title"; group: FilmGroup }
+  | { type: "catalogue"; hit: CatalogueHit }
   | { type: "place"; place: PlaceEntry }
   | { type: "country"; country: string };
 
@@ -91,6 +105,30 @@ export default function SearchBox({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const q = query.trim().toLowerCase();
+  const router = useRouter();
+  const [catalogue, setCatalogue] = useState<{ q: string; hits: CatalogueHit[]; total: number }>({
+    q: "",
+    hits: [],
+    total: 0,
+  });
+
+  // Whole-catalogue search (incl. titles without locations), debounced.
+  useEffect(() => {
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const id = window.setTimeout(() => {
+      fetch(`/api/titles/search?q=${encodeURIComponent(q)}&limit=8`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { results: CatalogueHit[]; catalogue: { titles: number } } | null) => {
+          if (data) setCatalogue({ q, hits: data.results, total: data.catalogue.titles });
+        })
+        .catch(() => {});
+    }, 180);
+    return () => {
+      window.clearTimeout(id);
+      controller.abort();
+    };
+  }, [q]);
 
   const results = useMemo(() => {
     if (q.length < 1) return { titles: [], places: [], countries: [] };
@@ -101,11 +139,24 @@ export default function SearchBox({
     };
   }, [q, titles, places, countries]);
 
+  // Catalogue hits not already listed above (matched on title + year).
+  const catalogueHits = useMemo(() => {
+    if (catalogue.q !== q || q.length < 2) return [];
+    const shown = new Set(results.titles.map((g) => `${g.title.toLowerCase()}|${g.year ?? ""}`));
+    return catalogue.hits
+      .filter((h) => !shown.has(`${h.title.toLowerCase()}|${h.year ?? ""}`))
+      .slice(0, 5);
+  }, [catalogue, q, results.titles]);
+
   const options: Option[] = useMemo(
     () => [
       ...results.titles.map((group) => ({
         key: `t-${group.key}`,
         pick: { type: "title", group } as SearchPick,
+      })),
+      ...catalogueHits.map((hit) => ({
+        key: `q-${hit.qid}`,
+        pick: { type: "catalogue", hit } as SearchPick,
       })),
       ...results.places.map((place) => ({
         key: `p-${place.key}`,
@@ -116,7 +167,7 @@ export default function SearchBox({
         pick: { type: "country", country: c.country } as SearchPick,
       })),
     ],
-    [results],
+    [results, catalogueHits],
   );
 
   const showList = open && q.length > 0;
@@ -153,7 +204,11 @@ export default function SearchBox({
 
   const choose = (option: Option | undefined) => {
     if (!option) return;
-    onPick(option.pick);
+    if (option.pick.type === "catalogue") {
+      router.push(`/title/${option.pick.hit.qid}`);
+    } else {
+      onPick(option.pick);
+    }
     setOpen(false);
     inputRef.current?.blur();
   };
@@ -181,7 +236,8 @@ export default function SearchBox({
     }
   };
 
-  const placeBase = results.titles.length;
+  const catalogueBase = results.titles.length;
+  const placeBase = catalogueBase + catalogueHits.length;
   const countryBase = placeBase + results.places.length;
   const renderOption = (option: Option, i: number, body: ReactNode) => {
     return (
@@ -287,6 +343,42 @@ export default function SearchBox({
                 </>,
               ),
             )}
+            {catalogueHits.length > 0 && (
+              <li role="presentation" className="search-group">{tSearch("catalogue")}</li>
+            )}
+            {catalogueHits.map((hit, n) =>
+              renderOption(
+                { key: `q-${hit.qid}`, pick: { type: "catalogue", hit } },
+                catalogueBase + n,
+                <>
+                  <span className={`search-thumb kind-${hit.kind}`} aria-hidden>
+                    {hit.posterUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={sizedImage(hit.posterUrl, 96)} alt="" loading="lazy" decoding="async" />
+                    ) : hit.kind === "series" ? (
+                      <IconTv size={16} />
+                    ) : (
+                      <IconFilm size={16} />
+                    )}
+                  </span>
+                  <span className="search-copy">
+                    <span className="search-title">
+                      <Highlight text={hit.title} q={q} />
+                      {hit.locationCount === 0 && (
+                        <span className="search-badge-none">{tSearch("noLocationYet")}</span>
+                      )}
+                    </span>
+                    <span className="search-meta">
+                      <span className={`kind-dot kind-${hit.kind}`} aria-hidden />
+                      {hit.kind === "series" ? tList("kindSeries") : tList("kindFilm")}
+                      {hit.year ? ` · ${hit.year}` : ""}
+                      {hit.originalTitle && hit.originalTitle !== hit.title ? ` · ${hit.originalTitle}` : ""}
+                      {hit.locationCount > 0 ? ` · ${tList("locationsCount", { count: hit.locationCount })}` : ""}
+                    </span>
+                  </span>
+                </>,
+              ),
+            )}
             {results.places.length > 0 && (
               <li role="presentation" className="search-group">{tSearch("places")}</li>
             )}
@@ -350,6 +442,7 @@ export default function SearchBox({
             </span>
             <span className="search-foot-count">
               {matchCount.toLocaleString()} matching on map
+              {catalogue.total > 0 ? ` · ${tSearch("catalogueCount", { count: catalogue.total })}` : ""}
             </span>
           </div>
         </div>

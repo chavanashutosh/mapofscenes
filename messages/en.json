@@ -77,7 +77,10 @@
     "suggestions": "Search suggestions",
     "titles": "Titles",
     "places": "Places",
-    "countries": "Countries"
+    "countries": "Countries",
+    "catalogue": "All films & series",
+    "noLocationYet": "No location yet",
+    "catalogueCount": "{count, number} titles in the catalogue"
   },
   "List": {
     "type": "Type",
@@ -133,11 +136,6 @@
     "poster": "Poster",
     "locationPhoto": "Location photo",
     "place": "Place",
-    "howToCite": "How to cite",
-    "canonical": "Canonical",
-    "markdown": "Markdown",
-    "llmsTxt": "llms.txt",
-    "agentApi": "Agent API",
     "openInExplorer": "Open in explorer",
     "otherSource": "Other source",
     "onTheMap": "On the map",
@@ -195,7 +193,8 @@
     "submit": "Submit location",
     "submitting": "Submitting…",
     "success": "Thanks — your submission is pending review.",
-    "error": "Couldn’t submit. Try again."
+    "error": "Couldn’t submit. Try again.",
+    "prefillNote": "You're adding a filming location for “{title}”."
   },
   "Developers": {
     "backToMap": "Back to map",
@@ -210,7 +209,7 @@
     "freeSample": "Free sample API",
     "freeSampleBody": "GET /api/locations returns up to {sampleSize} published locations without a key.",
     "agentApi": "Agent API (optional)",
-    "agentApiBody": "If enabled: Authorization: Bearer ra_…. Soft limit: {limit} requests / hour / key. Default revenue is Cloudflare charging crawlers, not human users.",
+    "agentApiBody": "If enabled: Authorization: Bearer ra_…. Cursor pagination via limit (max 1000) and cursor. Soft limit: {limit} requests / hour / key. Default revenue is Cloudflare charging crawlers, not human users.",
     "stripeMissing": "Bulk JSON checkout is optional and currently off — humans browse free. Monetization is via Cloudflare AI Crawl Control.",
     "emailPlaceholder": "agents@example.com",
     "buyAccess": "Buy Agent Access",
@@ -254,5 +253,11 @@
     "save": "Save",
     "loading": "Loading…",
     "error": "Something went wrong."
+  },
+  "Title": {
+    "addLocation": "Add a location",
+    "noLocationTitle": "No filming location yet",
+    "noLocationBody": "Nobody has pinned where this was shot. Know a spot? Add it and it goes live after review.",
+    "locationsHeading": "Filming locations"
   }
 }

@@ -7,13 +7,20 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:up": "docker compose up -d",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:import": "tsx scripts/import-locations-json.ts",
     "setup:stripe": "node scripts/setup-stripe-agent.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "drizzle-orm": "^0.45.4",
     "maplibre-gl": "^4.7.1",
     "next": "16.5.0",
     "next-intl": "^4.16.4",
+    "postgres": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "stripe": "^23.2.0"
@@ -24,9 +31,12 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

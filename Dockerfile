@@ -26,9 +26,11 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-# Seed data; mount a persistent volume over /app/data in production
+# JSON for auth/submissions/api-keys; locations live in Postgres (DATABASE_URL).
+# Mount a persistent volume over /app/data in production.
 COPY --from=builder --chown=nextjs:nodejs /app/data ./data
 
 USER nextjs
 EXPOSE 3000
+# Requires DATABASE_URL pointing at Postgres. Import once: npm run db:import
 CMD ["node", "server.js"]
