@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useState } from "react";
 import { IconArrowLeft, IconMap } from "@/components/Icons";
+import LocationShareActions from "@/components/LocationShareActions";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import { getSourceUrls, getWikipediaUrls } from "@/lib/links";
 import type { FilmLocation } from "@/lib/types";
@@ -164,6 +165,8 @@ export default function LocationDetailView({ location, citation }: Props) {
             </a>
           ))}
         </div>
+
+        <LocationShareActions location={location} />
 
         <section className="detail-map-section" aria-label={tLocation("map")}>
           <h2 className="detail-map-heading">{tLocation("onTheMap")}</h2>

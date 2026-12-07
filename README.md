@@ -38,6 +38,7 @@ Also:
 - `/api/map/points` — browser map pin feed (not for scrapers)
 - Optional Stripe bulk API: [docs/stripe-agent-api.md](docs/stripe-agent-api.md)
 - Cloudflare Web Analytics: set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy when using the beacon
+- Instagram: set `NEXT_PUBLIC_INSTAGRAM_URL` (and optional `INSTAGRAM_APP_*` for admin publishing). See [docs/instagram.md](docs/instagram.md)
 
 ## Data
 
@@ -47,6 +48,7 @@ Also:
 | `data/submissions.json` | Pending user contributions |
 | `data/users.json` / `data/sessions.json` | Auth |
 | `data/api-keys.json` | Hashed Agent API keys |
+| `data/instagram-auth.json` | Instagram long-lived token (gitignored) |
 
 Promote submissions via **Admin** (`/admin`) when signed in as an admin.
 

@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+/tmp/
 
 # debug
 npm-debug.log*
@@ -37,6 +38,7 @@ yarn-error.log*
 # local runtime / backups
 data/sessions.json
 data/api-rate.json
+data/instagram-auth.json
 data/*.backup*.json
 
 # vercel

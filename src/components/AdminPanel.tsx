@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
+import AdminInstagramSection from "@/components/AdminInstagramSection";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import type { FilmLocation, PublicUser } from "@/lib/types";
 
@@ -143,6 +144,8 @@ export default function AdminPanel({
             </ul>
           )}
         </section>
+
+        <AdminInstagramSection />
 
         <section className="admin-section">
           <p className="audit-eyebrow">{t("accounts")}</p>

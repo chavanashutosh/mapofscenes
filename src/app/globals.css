@@ -1858,6 +1858,39 @@ kbd {
   height: 36px;
   font-size: 13px;
 }
+.share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+.share-tip {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.share-buttons .ghost-btn {
+  height: 36px;
+  font-size: 13px;
+  gap: 6px;
+}
+.share-actions.is-compact .share-tip {
+  font-size: 12px;
+}
+.admin-ig-manual {
+  margin-top: 0.75rem;
+}
+.admin-ig-manual summary {
+  cursor: pointer;
+  color: var(--text-2);
+  margin-bottom: 0.5rem;
+}
 .panel-link {
   color: var(--accent-2);
 }

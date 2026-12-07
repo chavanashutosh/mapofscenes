@@ -1,0 +1,50 @@
+[
+  {
+    "id": "hobbiton-matamata",
+    "name": "Hobbiton Movie Set",
+    "title": "The Lord of the Rings",
+    "country": "New Zealand",
+    "year": 2001,
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/7/73/NewZealand.A2002296.2220.250m_North_Island_crop.jpg"
+  },
+  {
+    "id": "glenfinnan-viaduct",
+    "name": "Glenfinnan Viaduct",
+    "title": "Harry Potter",
+    "country": "United Kingdom",
+    "year": 2002,
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/1/10/Glenfinnan_Viaduct_-_2022.jpg"
+  },
+  {
+    "id": "skellig-michael",
+    "name": "Skellig Michael",
+    "title": "Star Wars: The Force Awakens",
+    "country": "Ireland",
+    "year": 2015,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Skellig_Michael03%28js%29.jpg/1280px-Skellig_Michael03%28js%29.jpg"
+  },
+  {
+    "id": "dubrovnik-kings-landing",
+    "name": "Dubrovnik Old Town",
+    "title": "Game of Thrones",
+    "country": "Croatia",
+    "year": 2011,
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/6/67/The_walls_of_the_fortress_and_View_of_the_old_city._panorama.jpg"
+  },
+  {
+    "id": "plaza-espana-seville",
+    "name": "Plaza de España",
+    "title": "Star Wars: Attack of the Clones",
+    "country": "Spain",
+    "year": 2002,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Plaza_de_Espa%C3%B1a_%28Sevilla%29_-_01.jpg/1280px-Plaza_de_Espa%C3%B1a_%28Sevilla%29_-_01.jpg"
+  },
+  {
+    "id": "alnwick-castle",
+    "name": "Alnwick Castle",
+    "title": "Harry Potter",
+    "country": "United Kingdom",
+    "year": 2001,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Alnwick_-_Alnwick_Castle_-_30.jpg/1280px-Alnwick_-_Alnwick_Castle_-_30.jpg"
+  }
+]

@@ -43,7 +43,8 @@
     "themeSystem": "System",
     "takeTour": "Tour starten",
     "loadingPins": "Pins werden geladen…",
-    "loadingPinsFailed": "Pins konnten nicht geladen werden. Bitte neu laden."
+    "loadingPinsFailed": "Pins konnten nicht geladen werden. Bitte neu laden.",
+    "instagram": "Instagram"
   },
   "Tour": {
     "stepOf": "Schritt {current} von {total}",
@@ -221,12 +222,37 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "role": "Rolle",
-    "save": "Speichern"
+    "save": "Speichern",
+    "instagram": "Instagram",
+    "instagramLede": "Publish a location photo to @mapofscenes with a caption that links back to the site.",
+    "igConnect": "Connect Instagram",
+    "igRefresh": "Refresh token",
+    "igNotConfigured": "Set INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to enable OAuth.",
+    "igDisconnected": "Not connected.",
+    "igConnected": "Connected as @{username}",
+    "igExpired": "Token expired — refresh or reconnect.",
+    "igLocationId": "Location id",
+    "igCaption": "Caption",
+    "igPlacePageId": "Facebook Place Page ID (optional geotag)",
+    "igPublish": "Publish to Instagram",
+    "igManualToken": "Paste dashboard token",
+    "igAccessToken": "Access token",
+    "igUserId": "Instagram user id",
+    "igSaveToken": "Save token",
+    "igPublishSeed": "Publish showcase seed pack"
   },
   "Common": {
     "cancel": "Abbrechen",
     "save": "Speichern",
     "loading": "Lädt…",
     "error": "Etwas ist schiefgelaufen."
+  },
+  "Share": {
+    "tip": "Share this spot — tag @mapofscenes and the place on Instagram.",
+    "copyCaption": "Copy caption",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "share": "Share",
+    "openInstagram": "Instagram"
   }
 }

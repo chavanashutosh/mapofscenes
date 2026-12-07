@@ -43,7 +43,16 @@
     "themeSystem": "System",
     "takeTour": "Take a tour",
     "loadingPins": "Loading pins…",
-    "loadingPinsFailed": "Couldn't load the pins. Refresh to try again."
+    "loadingPinsFailed": "Couldn't load the pins. Refresh to try again.",
+    "instagram": "Instagram"
+  },
+  "Share": {
+    "tip": "Share this spot — tag @mapofscenes and the place on Instagram.",
+    "copyCaption": "Copy caption",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "share": "Share",
+    "openInstagram": "Instagram"
   },
   "Tour": {
     "stepOf": "Step {current} of {total}",
@@ -221,7 +230,24 @@
     "approve": "Approve",
     "reject": "Reject",
     "role": "Role",
-    "save": "Save"
+    "save": "Save",
+    "instagram": "Instagram",
+    "instagramLede": "Publish a location photo to @mapofscenes with a caption that links back to the site.",
+    "igConnect": "Connect Instagram",
+    "igRefresh": "Refresh token",
+    "igNotConfigured": "Set INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to enable OAuth.",
+    "igDisconnected": "Not connected.",
+    "igConnected": "Connected as @{username}",
+    "igExpired": "Token expired — refresh or reconnect.",
+    "igLocationId": "Location id",
+    "igCaption": "Caption",
+    "igPlacePageId": "Facebook Place Page ID (optional geotag)",
+    "igPublish": "Publish to Instagram",
+    "igPublishSeed": "Publish showcase seed pack",
+    "igManualToken": "Paste dashboard token",
+    "igAccessToken": "Access token",
+    "igUserId": "Instagram user id",
+    "igSaveToken": "Save token"
   },
   "Common": {
     "cancel": "Cancel",

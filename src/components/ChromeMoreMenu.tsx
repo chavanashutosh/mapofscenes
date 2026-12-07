@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import AuthNav from "@/components/AuthNav";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
+import { getInstagramProfileUrl } from "@/lib/instagram-share";
 import type { PublicUser } from "@/lib/types";
 
 type Props = {
@@ -94,6 +95,16 @@ export default function ChromeMoreMenu({ user, onNearMe, onStartTour }: Props) {
             onClick={() => setOpen(false)}
           >
             {t("llmsTxt")}
+          </a>
+          <a
+            href={getInstagramProfileUrl()}
+            className="chrome-more-item"
+            role="menuitem"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            {t("instagram")}
           </a>
           {isAdmin && (
             <>

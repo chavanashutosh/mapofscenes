@@ -16,6 +16,7 @@ import {
   IconTv,
 } from "@/components/Icons";
 import type { FilmGroup, PlaceGroup } from "@/lib/catalog";
+import LocationShareActions from "@/components/LocationShareActions";
 import { getSourceUrls, getWikipediaUrls } from "@/lib/links";
 import { sizedImage } from "@/lib/media";
 import type { FilmLocation, LocationKind } from "@/lib/types";
@@ -279,6 +280,8 @@ export default function LocationPanel({
               <IconRoute size={15} /> Directions
             </a>
           </div>
+
+          <LocationShareActions location={location} compact />
 
           <CopyCoords lat={location.lat} lng={location.lng} />
 
