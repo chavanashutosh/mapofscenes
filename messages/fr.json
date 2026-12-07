@@ -36,7 +36,29 @@
     "toastUnavailable": "La localisation n’est pas disponible dans ce navigateur.",
     "toastFinding": "Recherche en cours…",
     "toastDenied": "Impossible d’obtenir votre position. Vérifiez les autorisations du navigateur.",
-    "loadingMap": "Préparation de la carte…"
+    "loadingMap": "Préparation de la carte…",
+    "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "themeSystem": "Système",
+    "takeTour": "Faire le tour"
+  },
+  "Tour": {
+    "stepOf": "Étape {current} sur {total}",
+    "skip": "Passer",
+    "back": "Retour",
+    "next": "Suivant",
+    "done": "Terminé",
+    "searchTitle": "Rechercher dans le catalogue",
+    "searchBody": "Trouvez films, séries, lieux ou pays. Choisissez une suggestion pour y aller directement.",
+    "browseTitle": "Parcourir et affiner",
+    "browseBody": "Ouvrez la liste pour filtrer par type, pays, année et médias — ou basculez entre titres et lieux.",
+    "mapTitle": "Explorer la carte",
+    "mapBody": "Déplacez et zoomez la carte. Touchez les épingles ou groupes pour ouvrir les détails.",
+    "nearContributeTitle": "Près de vous et contribuer",
+    "nearContributeBody": "Utilisez « Près de moi » pour centrer la carte, ou « Contribuer » pour ajouter un lieu.",
+    "moreTitle": "Plus d’options",
+    "moreBody": "Changez la langue et le thème, gérez votre compte, ou rejouez ce tour à tout moment."
   },
   "Search": {
     "placeholder": "Rechercher films & séries, lieux, pays",

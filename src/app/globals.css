@@ -5,7 +5,8 @@
    Cinematic dark UI with an orange & teal grade: amber = films, teal = series.
    ========================================================================= */
 
-:root {
+:root,
+html[data-theme="dark"] {
   color-scheme: dark;
 
   --font-display: var(--font-display-loaded), "Instrument Serif", Georgia, serif;
@@ -57,6 +58,37 @@
   --paper: var(--bg);
   --ember: var(--accent);
   --line-legacy: var(--line);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f3efe6;
+  --bg-2: #ebe4d8;
+  --surface: rgba(255, 252, 246, 0.88);
+  --surface-solid: #fffaf2;
+  --surface-raised: #f7f1e6;
+  --surface-hover: rgba(40, 32, 18, 0.05);
+  --surface-press: rgba(40, 32, 18, 0.08);
+  --line: rgba(40, 32, 18, 0.1);
+  --line-strong: rgba(40, 32, 18, 0.18);
+  --text: #1c1914;
+  --text-2: #5a5348;
+  --text-3: #857c6e;
+
+  --accent: #c97a18;
+  --accent-2: #e09a3a;
+  --accent-soft: rgba(201, 122, 24, 0.14);
+  --accent-ink: #fff8ee;
+  --movie: #c97a18;
+  --series: #1f8f96;
+  --series-soft: rgba(31, 143, 150, 0.14);
+  --danger: #c14b40;
+  --ok: #2f9a62;
+
+  --shadow-lg: 0 30px 80px -30px rgba(40, 32, 18, 0.28), 0 10px 30px -12px rgba(40, 32, 18, 0.16);
+  --shadow: 0 16px 40px -20px rgba(40, 32, 18, 0.22);
+  --glass: linear-gradient(180deg, rgba(255, 252, 246, 0.96), rgba(247, 241, 230, 0.98));
 }
 
 @theme inline {
@@ -3165,4 +3197,92 @@ kbd {
 }
 .chrome-more-item.language-switcher select {
   width: 100%;
+}
+
+/* ---- Guided tour -------------------------------------------------------- */
+.guided-tour {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 400);
+  pointer-events: none;
+}
+.guided-tour > * {
+  pointer-events: auto;
+}
+.guided-tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 5, 8, 0.55);
+}
+html[data-theme="light"] .guided-tour-scrim {
+  background: rgba(28, 25, 20, 0.4);
+}
+.guided-tour-spotlight {
+  position: absolute;
+  border-radius: var(--radius, 12px);
+  box-shadow:
+    0 0 0 9999px rgba(4, 5, 8, 0.55),
+    0 0 0 2px var(--accent);
+  transition:
+    top 220ms var(--ease),
+    left 220ms var(--ease),
+    width 220ms var(--ease),
+    height 220ms var(--ease);
+  pointer-events: none;
+}
+html[data-theme="light"] .guided-tour-spotlight {
+  box-shadow:
+    0 0 0 9999px rgba(28, 25, 20, 0.4),
+    0 0 0 2px var(--accent);
+}
+.guided-tour-instant .guided-tour-spotlight {
+  transition: none;
+}
+.guided-tour-card {
+  position: absolute;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px 16px 14px;
+  border-radius: var(--radius-lg, 16px);
+  background: var(--glass);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: var(--blur);
+  transition:
+    top 220ms var(--ease),
+    left 220ms var(--ease);
+}
+.guided-tour-instant .guided-tour-card {
+  transition: none;
+}
+.guided-tour-step {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.guided-tour-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--text);
+}
+.guided-tour-body {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.guided-tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guided-tour-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

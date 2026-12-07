@@ -36,7 +36,29 @@
     "toastUnavailable": "Poloha není v tomto prohlížeči dostupná.",
     "toastFinding": "Hledám vás…",
     "toastDenied": "Nepodařilo se získat polohu. Zkontrolujte oprávnění prohlížeče.",
-    "loadingMap": "Připravuji mapu…"
+    "loadingMap": "Připravuji mapu…",
+    "theme": "Motiv",
+    "themeLight": "Světlý",
+    "themeDark": "Tmavý",
+    "themeSystem": "Systém",
+    "takeTour": "Spustit prohlídku"
+  },
+  "Tour": {
+    "stepOf": "Krok {current} z {total}",
+    "skip": "Přeskočit",
+    "back": "Zpět",
+    "next": "Další",
+    "done": "Hotovo",
+    "searchTitle": "Hledání v katalogu",
+    "searchBody": "Najděte filmy, seriály, místa nebo země. Vyberte návrh a přeskočte rovnou tam.",
+    "browseTitle": "Procházení a filtry",
+    "browseBody": "Otevřete seznam a filtrujte podle typu, země, roku a médií — nebo přepínejte mezi tituly a místy.",
+    "mapTitle": "Prozkoumejte mapu",
+    "mapBody": "Posouvejte a přibližujte mapu. Klepněte na značky nebo shluky pro detaily.",
+    "nearContributeTitle": "Blízko vás a přispět",
+    "nearContributeBody": "Použijte „Blízko mě“ pro vycentrování, nebo „Přispět“ pro přidání lokace.",
+    "moreTitle": "Další možnosti",
+    "moreBody": "Změňte jazyk a motiv, spravujte účet nebo spusťte tuto prohlídku znovu."
   },
   "Search": {
     "placeholder": "Hledat filmy a seriály, místa, země",

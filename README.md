@@ -28,6 +28,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/developers` — paid Agent API docs + Stripe checkout
 - `GET /api/locations` — free sample only; full dump at `GET /api/v1/locations` with `Authorization: Bearer ra_…`
 - Cloudflare Pay Per Crawl: deferred until billing — see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
+- Cloudflare Web Analytics: create a site under **Web Analytics** in the Cloudflare dashboard, set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy, and redeploy. Zone Traffic Analytics work automatically while DNS is proxied (orange cloud).
 
 ## Data
 

@@ -5,6 +5,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useState, type FormEvent } from "react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Mode = "login" | "register";
 
@@ -60,6 +61,7 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
       <header className="auth-header">
         <MapOfScenesLogo />
         <div className="auth-header-actions">
+          <ThemeToggle />
           <LanguageSwitcher compact />
           <Link href="/" className="back-link">
             {t("backToMap")}

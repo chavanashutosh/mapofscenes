@@ -5,14 +5,16 @@ import { Link } from "@/i18n/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import AuthNav from "@/components/AuthNav";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { PublicUser } from "@/lib/types";
 
 type Props = {
   user: PublicUser | null;
   onNearMe: () => void;
+  onStartTour?: () => void;
 };
 
-export default function ChromeMoreMenu({ user, onNearMe }: Props) {
+export default function ChromeMoreMenu({ user, onNearMe, onStartTour }: Props) {
   const t = useTranslations("Chrome");
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -40,7 +42,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
   }, [open]);
 
   return (
-    <div className="chrome-more" ref={rootRef}>
+    <div className="chrome-more" ref={rootRef} data-tour="more">
       <button
         type="button"
         className="ghost-btn"
@@ -64,22 +66,19 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
           >
             {t("nearMe")}
           </button>
-          <Link
-            href="/developers"
-            className="chrome-more-item"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-          >
-            {t("developers")}
-          </Link>
-          <a
-            href="/llms.txt"
-            className="chrome-more-item"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-          >
-            {t("llmsTxt")}
-          </a>
+          {onStartTour ? (
+            <button
+              type="button"
+              className="chrome-more-item"
+              role="menuitem"
+              onClick={() => {
+                onStartTour();
+                setOpen(false);
+              }}
+            >
+              {t("takeTour")}
+            </button>
+          ) : null}
           {isAdmin && (
             <>
               <Link
@@ -101,6 +100,7 @@ export default function ChromeMoreMenu({ user, onNearMe }: Props) {
             </>
           )}
           <div className="chrome-more-divider" />
+          <ThemeToggle compact />
           <LanguageSwitcher compact />
           <div className="chrome-more-auth">
             <AuthNav user={user} compact />

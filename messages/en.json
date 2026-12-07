@@ -36,7 +36,29 @@
     "toastUnavailable": "Location isn’t available in this browser.",
     "toastFinding": "Finding you…",
     "toastDenied": "Couldn’t get your location. Check browser permissions.",
-    "loadingMap": "Developing the map…"
+    "loadingMap": "Developing the map…",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "takeTour": "Take a tour"
+  },
+  "Tour": {
+    "stepOf": "Step {current} of {total}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "searchTitle": "Search the catalog",
+    "searchBody": "Find films, series, places, or countries. Pick a suggestion to jump straight there.",
+    "browseTitle": "Browse and refine",
+    "browseBody": "Open the list to filter by type, country, year, and media — or switch between titles and places.",
+    "mapTitle": "Explore the map",
+    "mapBody": "Pan and zoom the map. Tap pins or clusters to open location details.",
+    "nearContributeTitle": "Near you & contribute",
+    "nearContributeBody": "Use Near me to center on your area, or Contribute to add a filming location.",
+    "moreTitle": "More options",
+    "moreBody": "Change language and theme, manage your account, or replay this tour anytime."
   },
   "Search": {
     "placeholder": "Search films & series, places, countries",

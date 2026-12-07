@@ -36,7 +36,29 @@
     "toastUnavailable": "La ubicación no está disponible en este navegador.",
     "toastFinding": "Buscándote…",
     "toastDenied": "No se pudo obtener tu ubicación. Revisa los permisos del navegador.",
-    "loadingMap": "Preparando el mapa…"
+    "loadingMap": "Preparando el mapa…",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Sistema",
+    "takeTour": "Hacer el recorrido"
+  },
+  "Tour": {
+    "stepOf": "Paso {current} de {total}",
+    "skip": "Omitir",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "done": "Listo",
+    "searchTitle": "Buscar en el catálogo",
+    "searchBody": "Encuentra películas, series, lugares o países. Elige una sugerencia para ir allí.",
+    "browseTitle": "Explorar y filtrar",
+    "browseBody": "Abre la lista para filtrar por tipo, país, año y medios — o cambia entre títulos y lugares.",
+    "mapTitle": "Explorar el mapa",
+    "mapBody": "Desplaza y acerca el mapa. Toca pines o grupos para ver detalles.",
+    "nearContributeTitle": "Cerca de ti y contribuir",
+    "nearContributeBody": "Usa «Cerca de mí» para centrar el mapa, o «Contribuir» para añadir una localización.",
+    "moreTitle": "Más opciones",
+    "moreBody": "Cambia idioma y tema, gestiona tu cuenta o vuelve a ver este recorrido cuando quieras."
   },
   "Search": {
     "placeholder": "Buscar películas y series, lugares, países",

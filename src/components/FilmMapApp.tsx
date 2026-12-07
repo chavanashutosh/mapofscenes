@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import ChromeMoreMenu from "@/components/ChromeMoreMenu";
+import GuidedTour, { shouldAutoStartTour } from "@/components/GuidedTour";
 import { IconCrosshair, IconList, IconMap, IconPlus, IconChevron } from "@/components/Icons";
 import LocationList from "@/components/LocationList";
 import LocationPanel from "@/components/LocationPanel";
@@ -111,6 +112,14 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [adhocPlace, setAdhocPlace] = useState<PlaceGroup | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  useEffect(() => {
+    if (shouldAutoStartTour()) {
+      const id = window.setTimeout(() => setTourOpen(true), 700);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
 
   const deferredQuery = useDeferredValue(query);
   const { width, height } = useViewport();
@@ -478,7 +487,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         <div className="brand-block">
           <MapOfScenesLogo />
         </div>
-        <div className="chrome-search">
+        <div className="chrome-search" data-tour="search">
           <SearchBox
             query={query}
             onQueryChange={handleQueryChange}
@@ -489,7 +498,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
             matchCount={filteredLocations.length}
           />
         </div>
-        <div className="chrome-actions">
+        <div className="chrome-actions" data-tour="near-contribute">
           <button type="button" className="ghost-btn icon-label desktop-only" onClick={handleNearMe}>
             <IconCrosshair size={16} />
             <span>{tChrome("nearMe")}</span>
@@ -504,7 +513,11 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
               </Link>
             </>
           )}
-          <ChromeMoreMenu user={user} onNearMe={handleNearMe} />
+          <ChromeMoreMenu
+            user={user}
+            onNearMe={handleNearMe}
+            onStartTour={() => setTourOpen(true)}
+          />
           <Link
             href={user ? "/contribute" : "/login?next=/contribute"}
             className="solid-btn icon-label"
@@ -515,7 +528,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
         </div>
       </header>
 
-      <div className={`map-stage ${listOpen ? "list-open" : ""}`}>
+      <div className={`map-stage ${listOpen ? "list-open" : ""}`} data-tour="map">
         <MapView
           locations={filteredLocations}
           selectedIds={selectedIds}
@@ -562,6 +575,7 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           className={`sidebar ${listOpen ? "is-open" : ""}`}
           aria-label={tChrome("browseLocations")}
           role="region"
+          data-tour="browse"
         >
           <div className="sidebar-handle" aria-hidden />
           <LocationList
@@ -654,6 +668,8 @@ export default function FilmMapApp({ locations, user, initialLocationId = null }
           </div>
         )}
       </div>
+
+      <GuidedTour open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }

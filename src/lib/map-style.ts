@@ -1,7 +1,12 @@
 import type { StyleSpecification } from "maplibre-gl";
+import type { ResolvedTheme } from "@/lib/theme";
 
-/** OpenFreeMap base style we tint into the Map of Scenes "night grade". */
-export const BASE_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+/** OpenFreeMap base styles we tint into Map of Scenes grades. */
+export const BASE_STYLE_URL_DARK = "https://tiles.openfreemap.org/styles/dark";
+export const BASE_STYLE_URL_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
+
+/** @deprecated Use BASE_STYLE_URL_DARK */
+export const BASE_STYLE_URL = BASE_STYLE_URL_DARK;
 
 /** Shared palette — keep in sync with the CSS custom properties in globals.css. */
 export const MAP_COLORS = {
@@ -15,9 +20,10 @@ export const MAP_COLORS = {
 
 type PaintOverrides = Record<string, Record<string, unknown>>;
 
-const LABEL = { "text-color": "#7d838e", "text-halo-color": "rgba(6, 7, 10, 0.9)" };
+const LABEL_DARK = { "text-color": "#7d838e", "text-halo-color": "rgba(6, 7, 10, 0.9)" };
+const LABEL_LIGHT = { "text-color": "#5a5f6a", "text-halo-color": "rgba(255, 255, 255, 0.85)" };
 
-const OVERRIDES: PaintOverrides = {
+const OVERRIDES_DARK: PaintOverrides = {
   background: { "background-color": "#090b0f" },
   water: { "fill-color": "#0c1219" },
   waterway: { "line-color": "#0c1219" },
@@ -31,47 +37,83 @@ const OVERRIDES: PaintOverrides = {
   "boundary_country_z0-4": { "line-color": "#2a2f39" },
   "boundary_country_z5-": { "line-color": "#2a2f39" },
   water_name: { "text-color": "#33465a", "text-halo-color": "rgba(0, 0, 0, 0)" },
-  place_other: LABEL,
-  place_suburb: LABEL,
-  place_village: LABEL,
-  place_town: LABEL,
-  place_city: { ...LABEL, "text-color": "#8a909b" },
-  place_city_large: { ...LABEL, "text-color": "#959ba6" },
-  place_state: { ...LABEL, "text-color": "#5c626c" },
-  place_country_other: { ...LABEL, "text-color": "#8b8579" },
-  place_country_minor: { ...LABEL, "text-color": "#8b8579" },
-  place_country_major: { ...LABEL, "text-color": "#9a9384" },
+  place_other: LABEL_DARK,
+  place_suburb: LABEL_DARK,
+  place_village: LABEL_DARK,
+  place_town: LABEL_DARK,
+  place_city: { ...LABEL_DARK, "text-color": "#8a909b" },
+  place_city_large: { ...LABEL_DARK, "text-color": "#959ba6" },
+  place_state: { ...LABEL_DARK, "text-color": "#5c626c" },
+  place_country_other: { ...LABEL_DARK, "text-color": "#8b8579" },
+  place_country_minor: { ...LABEL_DARK, "text-color": "#8b8579" },
+  place_country_major: { ...LABEL_DARK, "text-color": "#9a9384" },
 };
 
-let stylePromise: Promise<StyleSpecification | string> | null = null;
+const OVERRIDES_LIGHT: PaintOverrides = {
+  background: { "background-color": "#f4f1ea" },
+  water: { "fill-color": "#c9d7e4" },
+  waterway: { "line-color": "#b7c8d8" },
+  landuse_residential: { "fill-color": "#ebe6dc" },
+  landcover_wood: { "fill-color": "#d7e0d2" },
+  landuse_park: { "fill-color": "#dce6d6" },
+  building: { "fill-color": "#e4dfd4", "fill-outline-color": "#d0c9bb" },
+  place_other: LABEL_LIGHT,
+  place_suburb: LABEL_LIGHT,
+  place_village: LABEL_LIGHT,
+  place_town: LABEL_LIGHT,
+  place_city: { ...LABEL_LIGHT, "text-color": "#3d4149" },
+  place_city_large: { ...LABEL_LIGHT, "text-color": "#2f333a" },
+  place_state: { ...LABEL_LIGHT, "text-color": "#6a707a" },
+  place_country_other: { ...LABEL_LIGHT, "text-color": "#6b6458" },
+  place_country_minor: { ...LABEL_LIGHT, "text-color": "#6b6458" },
+  place_country_major: { ...LABEL_LIGHT, "text-color": "#4a453c" },
+};
+
+const stylePromises = new Map<
+  ResolvedTheme,
+  Promise<StyleSpecification | string>
+>();
+
+function gradeStyle(
+  style: StyleSpecification,
+  overrides: PaintOverrides,
+): StyleSpecification {
+  for (const layer of style.layers) {
+    const override = overrides[layer.id];
+    if (!override || !("paint" in layer)) continue;
+    (layer as { paint?: Record<string, unknown> }).paint = {
+      ...((layer as { paint?: Record<string, unknown> }).paint ?? {}),
+      ...override,
+    };
+  }
+  return style;
+}
 
 /**
- * Fetches the base style once, re-grades its palette, and caches the result so
- * every map on the site (explore, detail, contribute) shares the same look.
- * Falls back to the untouched base style URL if the fetch fails.
+ * Fetches the base style once per theme, re-grades its palette, and caches
+ * the result so every map on the site shares the same look.
  */
-export function loadCinematicStyle(): Promise<StyleSpecification | string> {
-  if (!stylePromise) {
-    stylePromise = fetch(BASE_STYLE_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error(`style ${res.status}`);
-        return res.json() as Promise<StyleSpecification>;
-      })
-      .then((style) => {
-        for (const layer of style.layers) {
-          const override = OVERRIDES[layer.id];
-          if (!override || !("paint" in layer)) continue;
-          (layer as { paint?: Record<string, unknown> }).paint = {
-            ...((layer as { paint?: Record<string, unknown> }).paint ?? {}),
-            ...override,
-          };
-        }
-        return style;
-      })
-      .catch(() => {
-        stylePromise = null;
-        return BASE_STYLE_URL;
-      });
-  }
-  return stylePromise;
+export function loadCinematicStyle(
+  theme: ResolvedTheme = "dark",
+): Promise<StyleSpecification | string> {
+  const cached = stylePromises.get(theme);
+  if (cached) return cached;
+
+  const baseUrl =
+    theme === "light" ? BASE_STYLE_URL_LIGHT : BASE_STYLE_URL_DARK;
+  const overrides = theme === "light" ? OVERRIDES_LIGHT : OVERRIDES_DARK;
+
+  const promise = fetch(baseUrl)
+    .then((res) => {
+      if (!res.ok) throw new Error(`style ${res.status}`);
+      return res.json() as Promise<StyleSpecification>;
+    })
+    .then((style) => gradeStyle(style, overrides))
+    .catch(() => {
+      stylePromises.delete(theme);
+      return baseUrl;
+    });
+
+  stylePromises.set(theme, promise);
+  return promise;
 }

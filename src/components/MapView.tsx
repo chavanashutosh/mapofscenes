@@ -11,7 +11,15 @@ import maplibregl, {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { loadCinematicStyle, MAP_COLORS } from "@/lib/map-style";
+import { resolveTheme, type ResolvedTheme } from "@/lib/theme";
 import type { FilmLocation } from "@/lib/types";
+
+function readDocumentTheme(): ResolvedTheme {
+  if (typeof document === "undefined") return "dark";
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "light" || attr === "dark") return attr;
+  return resolveTheme("system");
+}
 
 type Bounds = {
   west: number;
@@ -172,8 +180,9 @@ export default function MapView({
     if (!container || mapRef.current) return;
     let cancelled = false;
     let cleanup: (() => void) | null = null;
+    let theme: ResolvedTheme = readDocumentTheme();
 
-    void loadCinematicStyle().then((style) => {
+    void loadCinematicStyle(theme).then((style) => {
       if (cancelled || !containerRef.current) return;
       const view = initialViewRef.current ?? { center: [12, 28] as [number, number], zoom: 1.7 };
       const map = new maplibregl.Map({
@@ -546,9 +555,27 @@ export default function MapView({
       const resizeObserver = new ResizeObserver(() => map.resize());
       resizeObserver.observe(container);
 
+      const themeObserver = new MutationObserver(() => {
+        const next = readDocumentTheme();
+        if (next === theme) return;
+        theme = next;
+        void loadCinematicStyle(next).then((style) => {
+          if (cancelled || mapRef.current !== map) return;
+          map.setStyle(style);
+          map.once("style.load", () => {
+            applyLayers();
+          });
+        });
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+
       cleanup = () => {
         cancelAnimationFrame(frame);
         resizeObserver.disconnect();
+        themeObserver.disconnect();
         tip.remove();
         pickMarkerRef.current?.remove();
         pickMarkerRef.current = null;

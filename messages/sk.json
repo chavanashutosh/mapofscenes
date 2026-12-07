@@ -36,7 +36,29 @@
     "toastUnavailable": "Poloha nie je v tomto prehliadači dostupná.",
     "toastFinding": "Hľadám vás…",
     "toastDenied": "Nepodarilo sa získať polohu. Skontrolujte oprávnenia prehliadača.",
-    "loadingMap": "Pripravujem mapu…"
+    "loadingMap": "Pripravujem mapu…",
+    "theme": "Motív",
+    "themeLight": "Svetlý",
+    "themeDark": "Tmavý",
+    "themeSystem": "Systém",
+    "takeTour": "Spustiť prehliadku"
+  },
+  "Tour": {
+    "stepOf": "Krok {current} z {total}",
+    "skip": "Preskočiť",
+    "back": "Späť",
+    "next": "Ďalej",
+    "done": "Hotovo",
+    "searchTitle": "Vyhľadávanie v katalógu",
+    "searchBody": "Nájdite filmy, seriály, miesta alebo krajiny. Vyberte návrh a preskočte priamo tam.",
+    "browseTitle": "Prehliadanie a filtre",
+    "browseBody": "Otvorte zoznam a filtrujte podľa typu, krajiny, roku a médií — alebo prepínajte medzi titulmi a miestami.",
+    "mapTitle": "Preskúmajte mapu",
+    "mapBody": "Posúvajte a približujte mapu. Ťuknite na značky alebo zhluky pre detaily.",
+    "nearContributeTitle": "Blízko vás a prispieť",
+    "nearContributeBody": "Použite „Blízko mňa“ na vycentrovanie, alebo „Prispieť“ na pridanie lokácie.",
+    "moreTitle": "Ďalšie možnosti",
+    "moreBody": "Zmeňte jazyk a motív, spravujte účet alebo spustite túto prehliadku znova."
   },
   "Search": {
     "placeholder": "Hľadať filmy a seriály, miesta, krajiny",

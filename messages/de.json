@@ -36,7 +36,29 @@
     "toastUnavailable": "Standort ist in diesem Browser nicht verfügbar.",
     "toastFinding": "Suche dich…",
     "toastDenied": "Standort nicht ermittelt. Bitte Browser-Berechtigungen prüfen.",
-    "loadingMap": "Karte wird vorbereitet…"
+    "loadingMap": "Karte wird vorbereitet…",
+    "theme": "Design",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "themeSystem": "System",
+    "takeTour": "Tour starten"
+  },
+  "Tour": {
+    "stepOf": "Schritt {current} von {total}",
+    "skip": "Überspringen",
+    "back": "Zurück",
+    "next": "Weiter",
+    "done": "Fertig",
+    "searchTitle": "Katalog durchsuchen",
+    "searchBody": "Finde Filme, Serien, Orte oder Länder. Wähle einen Vorschlag, um dorthin zu springen.",
+    "browseTitle": "Durchsuchen und filtern",
+    "browseBody": "Öffne die Liste, um nach Typ, Land, Jahr und Medien zu filtern — oder zwischen Titeln und Orten zu wechseln.",
+    "mapTitle": "Karte erkunden",
+    "mapBody": "Verschiebe und zoome die Karte. Tippe auf Pins oder Cluster für Details.",
+    "nearContributeTitle": "In der Nähe & beitragen",
+    "nearContributeBody": "Mit „In meiner Nähe“ zentrieren, oder mit „Beitragen“ einen Drehort hinzufügen.",
+    "moreTitle": "Weitere Optionen",
+    "moreBody": "Sprache und Design ändern, Konto verwalten oder diese Tour jederzeit erneut starten."
   },
   "Search": {
     "placeholder": "Filme & Serien, Orte, Länder suchen",
