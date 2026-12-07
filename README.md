@@ -9,14 +9,15 @@ Inspired by the *idea* of film-location discovery sites — **not** scraped from
 - Next.js (App Router) + TypeScript + Tailwind CSS
 - MapLibre GL JS on OpenFreeMap tiles
 - JSON files under `data/` for published locations, submissions, users, and Agent API keys
-- Stripe for paid Agent API (no ads)
+- Cloudflare AI Crawl Control / Agent Readiness (primary monetization)
+- Optional Stripe Agent API (off by default — humans are never charged)
 - Deploy: Orbytals (Dokploy) behind Cloudflare DNS
 
 ## Getting started
 
 ```bash
 npm install
-cp .env.example .env.local   # set NEXT_PUBLIC_APP_URL; add Stripe keys for checkout
+cp .env.example .env.local   # set NEXT_PUBLIC_APP_URL
 npm run dev
 ```
 
@@ -24,16 +25,18 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Agent discovery & monetization
 
-No display ads. Revenue rails:
+**Humans never pay.** No display ads. Earn by charging **AI crawlers** at Cloudflare:
 
-- **Stripe Agent API** — `/developers` checkout; `GET /api/v1/locations` with `Authorization: Bearer ra_…`
-- **Cloudflare Pay Per Crawl / Pay Per Use** — charge AI crawlers at the edge; see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
+- **Cloudflare AI Crawl Control + Pay Per Crawl / Pay Per Use** — see [docs/cloudflare-pay-per-crawl.md](docs/cloudflare-pay-per-crawl.md)
+- **Agent Readiness** — Content Signals, markdown negotiation, `llms.txt`, API catalog
 
 Also:
 
-- `/llms.txt`, `/sitemap.xml`, `/locations/{id}`, `/locations/{id}.md` — citeable public pages
-- `GET /api/locations` — free sample only (20 rows)
+- `/llms.txt`, `/sitemap.xml`, `/locations/{id}`, `/locations/{id}.md`, `Accept: text/markdown`
+- `/.well-known/api-catalog` — RFC 9727 discovery
+- `GET /api/locations` — free sample (20 rows)
 - `/api/map/points` — browser map pin feed (not for scrapers)
+- Optional Stripe bulk API: [docs/stripe-agent-api.md](docs/stripe-agent-api.md)
 - Cloudflare Web Analytics: set `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` in Dokploy when using the beacon
 
 ## Data
