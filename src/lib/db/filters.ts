@@ -20,6 +20,12 @@ export type BBox = {
   north: number;
 };
 
+export type GeoRadius = {
+  lat: number;
+  lng: number;
+  radiusKm: number;
+};
+
 export function parseBBox(raw: string | null): BBox | null {
   if (!raw) return null;
   const parts = raw.split(",").map((p) => Number(p.trim()));
@@ -27,6 +33,48 @@ export function parseBBox(raw: string | null): BBox | null {
   const [west, south, east, north] = parts;
   if (south > north) return null;
   return { west, south, east, north };
+}
+
+/** GPS-anchored radius from `lat` / `lng` / `radiusKm` query params. */
+export function parseGeoRadius(searchParams: URLSearchParams): GeoRadius | null {
+  const lat = Number(searchParams.get("lat"));
+  const lng = Number(searchParams.get("lng"));
+  const radiusKm = Number(searchParams.get("radiusKm") ?? "50");
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 500) return null;
+  return { lat, lng, radiusKm };
+}
+
+/** Rough bounding box for a radius (pre-clip before haversine). */
+export function radiusToBBox(radius: GeoRadius): BBox {
+  const latDelta = radius.radiusKm / 111.32;
+  const cosLat = Math.cos((radius.lat * Math.PI) / 180);
+  const lngDelta = radius.radiusKm / (111.32 * Math.max(0.2, Math.abs(cosLat)));
+  return {
+    west: radius.lng - lngDelta,
+    south: Math.max(-90, radius.lat - latDelta),
+    east: radius.lng + lngDelta,
+    north: Math.min(90, radius.lat + latDelta),
+  };
+}
+
+/**
+ * Locations inside `radiusKm` of a point: bbox pre-clip + haversine in meters.
+ */
+export function radiusCondition(radius: GeoRadius): SQL {
+  const bbox = radiusToBBox(radius);
+  const meters = radius.radiusKm * 1000;
+  return and(
+    bboxCondition(bbox),
+    sql`(
+      6371000 * 2 * ASIN(LEAST(1::float8, SQRT(
+        POWER(SIN(RADIANS(${locations.lat} - ${radius.lat}) / 2), 2) +
+        COS(RADIANS(${radius.lat})) * COS(RADIANS(${locations.lat})) *
+        POWER(SIN(RADIANS(${locations.lng} - ${radius.lng}) / 2), 2)
+      )))
+    ) <= ${meters}`,
+  )!;
 }
 
 export function buildLocationConditions(filters: LocationQueryFilters): SQL[] {

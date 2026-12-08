@@ -18,13 +18,50 @@ import { distanceMeters, normalizeTitle } from "./duplicates";
 import { getDb } from "./db/client";
 import {
   bboxCondition,
+  radiusCondition,
   type BBox,
+  type GeoRadius,
   type LocationQueryFilters,
   whereLocations,
 } from "./db/filters";
 import { filmLocationToRow, rowToFilmLocation } from "./db/map-row";
 import { locations } from "./db/schema";
-import type { ContributePayload, FilmLocation } from "./types";
+import type { ContributePayload, FilmLocation, LocationKind } from "./types";
+
+/** Compact location row for list/sheet — no credits/wiki arrays. */
+function toLiteFilmLocation(row: {
+  id: string;
+  name: string;
+  title: string;
+  kind: string;
+  year: number | null;
+  lat: number;
+  lng: number;
+  country: string;
+  imageUrl: string | null;
+  posterUrl: string | null;
+}): FilmLocation {
+  return {
+    id: row.id,
+    name: row.name,
+    title: row.title,
+    kind: (row.kind === "series" ? "series" : "movie") as LocationKind,
+    year: row.year ?? undefined,
+    lat: row.lat,
+    lng: row.lng,
+    country: row.country,
+    summary: "",
+    imageUrl: row.imageUrl ?? "",
+    posterUrl: row.posterUrl ?? undefined,
+    status: "published",
+  };
+}
+
+function spatialWhere(opts: { bbox?: BBox; radius?: GeoRadius | null }) {
+  if (opts.radius) return radiusCondition(opts.radius);
+  if (opts.bbox) return bboxCondition(opts.bbox);
+  return undefined;
+}
 
 export { toGeoJSON } from "./geojson";
 
@@ -307,8 +344,6 @@ export type MapPointFeature = {
     name: string;
     year: number;
     country: string;
-    imageUrl: string;
-    posterUrl: string;
   };
   geometry: { type: "Point"; coordinates: [number, number] };
 };
@@ -331,13 +366,15 @@ function gridSizeForZoom(zoom: number): number {
 }
 
 export async function queryMapFeatures(opts: {
-  bbox: BBox;
+  bbox?: BBox;
+  radius?: GeoRadius | null;
   zoom: number;
   filters: LocationQueryFilters;
 }): Promise<MapFeaturesResponse> {
   const db = getDb();
   const filterWhere = whereLocations({ ...opts.filters, status: "published" });
-  const where = and(filterWhere, bboxCondition(opts.bbox));
+  const space = spatialWhere(opts);
+  const where = space ? and(filterWhere, space) : filterWhere;
 
   if (opts.zoom < CLUSTER_ZOOM_THRESHOLD) {
     const cell = gridSizeForZoom(opts.zoom);
@@ -397,8 +434,6 @@ export async function queryMapFeatures(opts: {
       lat: locations.lat,
       lng: locations.lng,
       country: locations.country,
-      imageUrl: locations.imageUrl,
-      posterUrl: locations.posterUrl,
     })
     .from(locations)
     .where(where)
@@ -416,8 +451,6 @@ export async function queryMapFeatures(opts: {
       name: r.name,
       year: r.year ?? 0,
       country: r.country,
-      imageUrl: r.imageUrl ?? "",
-      posterUrl: r.posterUrl ?? "",
     },
     geometry: {
       type: "Point",
@@ -434,15 +467,22 @@ export async function queryMapFeatures(opts: {
   };
 }
 
-export async function getMapMeta(filters: LocationQueryFilters = {}) {
+export async function getMapMeta(
+  filters: LocationQueryFilters = {},
+  opts: { radius?: GeoRadius | null; countryLimit?: number } = {},
+) {
   const db = getDb();
-  const base = whereLocations({ ...filters, status: "published", kind: "all" });
-  const yearHistWhere = whereLocations({
+  const space = spatialWhere({ radius: opts.radius });
+  const filterBase = whereLocations({ ...filters, status: "published", kind: "all" });
+  const base = space ? and(filterBase, space) : filterBase;
+  const yearFilter = whereLocations({
     ...filters,
     status: "published",
     yearMin: null,
     yearMax: null,
   });
+  const yearHistWhere = space ? and(yearFilter, space) : yearFilter;
+  const countryLimit = Math.min(Math.max(opts.countryLimit ?? 500, 20), 500);
 
   const [totalsRows, countryRows, decadeRows] = await Promise.all([
     db
@@ -463,7 +503,7 @@ export async function getMapMeta(filters: LocationQueryFilters = {}) {
       .where(base)
       .groupBy(locations.country)
       .orderBy(desc(count()))
-      .limit(500),
+      .limit(countryLimit),
     db.execute<{ decade: number; count: number }>(sql`
       SELECT (FLOOR(${locations.year} / 10) * 10)::int AS decade, COUNT(*)::int AS count
       FROM ${locations}
@@ -511,6 +551,7 @@ const listTotalCache = new Map<string, { total: number; expires: number }>();
 function listCacheKey(
   browse: string,
   filters: LocationQueryFilters,
+  radius?: GeoRadius | null,
 ): string {
   return JSON.stringify({
     browse,
@@ -520,6 +561,9 @@ function listCacheKey(
     yearMin: filters.yearMin ?? null,
     yearMax: filters.yearMax ?? null,
     media: filters.media ?? "all",
+    lat: radius?.lat ?? null,
+    lng: radius?.lng ?? null,
+    radiusKm: radius?.radiusKm ?? null,
   });
 }
 
@@ -540,6 +584,7 @@ export async function queryListGroups(opts: {
   page: number;
   pageSize: number;
   filters: LocationQueryFilters;
+  radius?: GeoRadius | null;
 }): Promise<{
   total: number;
   page: number;
@@ -550,8 +595,10 @@ export async function queryListGroups(opts: {
   const page = Math.max(1, opts.page);
   const pageSize = Math.min(Math.max(opts.pageSize, 1), 50);
   const offset = (page - 1) * pageSize;
-  const where = whereLocations({ ...opts.filters, status: "published" });
-  const cacheKey = listCacheKey(opts.browse, opts.filters);
+  const filterWhere = whereLocations({ ...opts.filters, status: "published" });
+  const space = spatialWhere({ radius: opts.radius });
+  const where = space ? and(filterWhere, space) : filterWhere;
+  const cacheKey = listCacheKey(opts.browse, opts.filters, opts.radius);
 
   if (opts.browse === "films") {
     let orderSql;
@@ -615,7 +662,18 @@ export async function queryListGroups(opts: {
     );
 
     const locRows = await db
-      .select()
+      .select({
+        id: locations.id,
+        name: locations.name,
+        title: locations.title,
+        kind: locations.kind,
+        year: locations.year,
+        lat: locations.lat,
+        lng: locations.lng,
+        country: locations.country,
+        imageUrl: locations.imageUrl,
+        posterUrl: locations.posterUrl,
+      })
       .from(locations)
       .where(and(where, sql`(${groupMatch})`))
       .orderBy(asc(locations.title), asc(locations.kind), asc(locations.name));
@@ -624,7 +682,7 @@ export async function queryListGroups(opts: {
     for (const row of locRows) {
       const key = `${row.title.toLowerCase()}|${row.kind}|${row.year ?? ""}`;
       const list = byKey.get(key) ?? [];
-      if (list.length < 40) list.push(rowToFilmLocation(row));
+      if (list.length < 40) list.push(toLiteFilmLocation(row));
       byKey.set(key, list);
     }
 
@@ -723,7 +781,18 @@ export async function queryListGroups(opts: {
   );
 
   const placeLocRows = await db
-    .select()
+    .select({
+      id: locations.id,
+      name: locations.name,
+      title: locations.title,
+      kind: locations.kind,
+      year: locations.year,
+      lat: locations.lat,
+      lng: locations.lng,
+      country: locations.country,
+      imageUrl: locations.imageUrl,
+      posterUrl: locations.posterUrl,
+    })
     .from(locations)
     .where(and(where, sql`(${placeMatch})`))
     .orderBy(asc(locations.title), asc(locations.name));
@@ -732,7 +801,7 @@ export async function queryListGroups(opts: {
   for (const row of placeLocRows) {
     const key = `${row.name.toLowerCase()}|${row.country.toLowerCase()}|${row.lat.toFixed(3)}|${row.lng.toFixed(3)}`;
     const list = placeByKey.get(key) ?? [];
-    if (list.length < 40) list.push(rowToFilmLocation(row));
+    if (list.length < 40) list.push(toLiteFilmLocation(row));
     placeByKey.set(key, list);
   }
 

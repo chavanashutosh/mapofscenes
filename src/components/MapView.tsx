@@ -54,6 +54,8 @@ type Props = {
   pickMarker?: { lat: number; lng: number } | null;
   className?: string;
   initialView?: { center: [number, number]; zoom: number };
+  /** Skip blur/glow layers and idle pulse — used on phones. */
+  liteVisuals?: boolean;
 };
 
 const SOURCE_ID = "film-locations";
@@ -148,6 +150,7 @@ export default function MapView({
   pickMarker,
   className,
   initialView,
+  liteVisuals = false,
 }: Props) {
   const tChrome = useTranslations("Chrome");
   const tLocation = useTranslations("Location");
@@ -166,7 +169,9 @@ export default function MapView({
   const onViewportChangeRef = useRef(onViewportChange);
   const insetsRef = useRef(insets);
   const initialViewRef = useRef(initialView);
+  const liteVisualsRef = useRef(liteVisuals);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const pulseFrameRef = useRef(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   const selected = useMemo(() => {
@@ -184,6 +189,7 @@ export default function MapView({
     onMapClickRef.current = onMapClick;
     onViewportChangeRef.current = onViewportChange;
     insetsRef.current = insets;
+    liteVisualsRef.current = liteVisuals;
   });
 
   // Create the map once (per pick-mode).
@@ -267,18 +273,22 @@ export default function MapView({
           37,
         ];
 
-        map.addLayer({
-          id: CLUSTER_GLOW_LAYER,
-          type: "circle",
-          source: SOURCE_ID,
-          filter: ["has", "point_count"],
-          paint: {
-            "circle-color": CLUSTER_COLOR,
-            "circle-radius": ["+", clusterRadius, 10],
-            "circle-blur": 0.85,
-            "circle-opacity": 0.28,
-          },
-        });
+        const lite = liteVisualsRef.current;
+
+        if (!lite) {
+          map.addLayer({
+            id: CLUSTER_GLOW_LAYER,
+            type: "circle",
+            source: SOURCE_ID,
+            filter: ["has", "point_count"],
+            paint: {
+              "circle-color": CLUSTER_COLOR,
+              "circle-radius": ["+", clusterRadius, 10],
+              "circle-blur": 0.85,
+              "circle-opacity": 0.28,
+            },
+          });
+        }
         map.addLayer({
           id: CLUSTER_LAYER,
           type: "circle",
@@ -318,23 +328,25 @@ export default function MapView({
           },
         });
 
-        map.addLayer({
-          id: POINT_GLOW_LAYER,
-          type: "circle",
-          source: SOURCE_ID,
-          filter: ["!", ["has", "point_count"]],
-          paint: {
-            "circle-color": KIND_COLOR,
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 16],
-            "circle-blur": 1,
-            "circle-opacity": [
-              "case",
-              ["boolean", ["feature-state", "hover"], false],
-              0.65,
-              0.32,
-            ],
-          },
-        });
+        if (!lite) {
+          map.addLayer({
+            id: POINT_GLOW_LAYER,
+            type: "circle",
+            source: SOURCE_ID,
+            filter: ["!", ["has", "point_count"]],
+            paint: {
+              "circle-color": KIND_COLOR,
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 16],
+              "circle-blur": 1,
+              "circle-opacity": [
+                "case",
+                ["boolean", ["feature-state", "hover"], false],
+                0.65,
+                0.32,
+              ],
+            },
+          });
+        }
         map.addLayer({
           id: POINT_LAYER,
           type: "circle",
@@ -399,7 +411,7 @@ export default function MapView({
           paint: {
             "circle-color": KIND_COLOR,
             "circle-radius": 14,
-            "circle-opacity": 0.25,
+            "circle-opacity": selectedRef.current.length ? 0.25 : 0,
             "circle-blur": 0.4,
           },
         });
@@ -452,17 +464,29 @@ export default function MapView({
         if (!loaded && !map.isStyleLoaded()) setStatus("error");
       });
 
-      // Subtle pulse on the selected marker(s).
-      let frame = 0;
+      // Pulse only while a location is selected — idle map skips the rAF loop.
       const animate = (time: number) => {
+        if (!selectedRef.current.length) {
+          pulseFrameRef.current = 0;
+          if (map.getLayer(SELECTED_PULSE_LAYER)) {
+            map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-opacity", 0);
+          }
+          return;
+        }
         if (map.getLayer(SELECTED_PULSE_LAYER)) {
           const t = (time % 1800) / 1800;
           map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-radius", 12 + t * 22);
           map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-opacity", 0.38 * (1 - t));
         }
-        frame = requestAnimationFrame(animate);
+        pulseFrameRef.current = requestAnimationFrame(animate);
       };
-      if (!prefersReducedMotion()) frame = requestAnimationFrame(animate);
+      const startPulse = () => {
+        if (prefersReducedMotion() || pulseFrameRef.current) return;
+        if (!selectedRef.current.length) return;
+        pulseFrameRef.current = requestAnimationFrame(animate);
+      };
+      (map as MapLibreMap & { __startPulse?: () => void }).__startPulse = startPulse;
+      startPulse();
 
       const zoomIntoCluster = (feature: MapGeoJSONFeature | undefined) => {
         if (feature?.geometry.type !== "Point") return;
@@ -528,8 +552,7 @@ export default function MapView({
           lng,
           country: String(props.country ?? ""),
           summary: "",
-          imageUrl: String(props.imageUrl ?? ""),
-          posterUrl: String(props.posterUrl ?? "") || undefined,
+          imageUrl: "",
           status: "published" as const,
         } satisfies FilmLocation;
       };
@@ -634,7 +657,8 @@ export default function MapView({
       });
 
       cleanup = () => {
-        cancelAnimationFrame(frame);
+        if (pulseFrameRef.current) cancelAnimationFrame(pulseFrameRef.current);
+        pulseFrameRef.current = 0;
         resizeObserver.disconnect();
         themeObserver.disconnect();
         tip.remove();
@@ -659,13 +683,23 @@ export default function MapView({
     (map.getSource(SOURCE_ID) as GeoJSONSource | undefined)?.setData(data);
   }, [locations, featureCollection, status]);
 
-  // Selection overlay.
+  // Selection overlay — restart pulse only while something is selected.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || status !== "ready") return;
     (map.getSource(SELECTED_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
       toFeatures(selected),
     );
+    if (selected.length && !prefersReducedMotion()) {
+      const start = (map as MapLibreMap & { __startPulse?: () => void }).__startPulse;
+      start?.();
+    } else if (pulseFrameRef.current) {
+      cancelAnimationFrame(pulseFrameRef.current);
+      pulseFrameRef.current = 0;
+      if (map.getLayer(SELECTED_PULSE_LAYER)) {
+        map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-opacity", 0);
+      }
+    }
   }, [selected, activeIdsKey, status]);
 
   useEffect(() => {

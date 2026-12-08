@@ -1,4 +1,4 @@
-import { parseMapFilters } from "@/lib/db/filters";
+import { parseGeoRadius, parseMapFilters } from "@/lib/db/filters";
 import { getMapMeta } from "@/lib/locations";
 import {
   isBrowserMapRequest,
@@ -14,7 +14,12 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const filters = parseMapFilters(url.searchParams);
-  const meta = await getMapMeta(filters);
+  const radius = parseGeoRadius(url.searchParams);
+  const lite = url.searchParams.get("lite") === "1" || Boolean(radius);
+  const meta = await getMapMeta(filters, {
+    radius,
+    countryLimit: lite ? 40 : 500,
+  });
   return Response.json(meta, {
     headers: {
       "Cache-Control": "private, max-age=60, stale-while-revalidate=120",

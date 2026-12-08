@@ -19,7 +19,7 @@ const sans = Geist({
 });
 
 const mono = Geist_Mono({
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   variable: "--font-mono-loaded",
   display: "swap",
 });

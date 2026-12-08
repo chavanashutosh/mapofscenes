@@ -1,8 +1,9 @@
+import { queryMapFeatures } from "@/lib/locations";
 import {
-  countPublishedLocations,
-  queryMapFeatures,
-} from "@/lib/locations";
-import { parseBBox, parseMapFilters } from "@/lib/db/filters";
+  parseBBox,
+  parseGeoRadius,
+  parseMapFilters,
+} from "@/lib/db/filters";
 import {
   isBrowserMapRequest,
   mapPointsForbiddenResponse,
@@ -17,10 +18,11 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
+  const radius = parseGeoRadius(url.searchParams);
   const bbox = parseBBox(url.searchParams.get("bbox"));
-  if (!bbox) {
+  if (!radius && !bbox) {
     return Response.json(
-      { error: "bbox=west,south,east,north is required" },
+      { error: "bbox=west,south,east,north or lat/lng/radiusKm is required" },
       { status: 400 },
     );
   }
@@ -31,17 +33,16 @@ export async function GET(request: Request) {
   }
 
   const filters = parseMapFilters(url.searchParams);
-  const [features, total] = await Promise.all([
-    queryMapFeatures({ bbox, zoom, filters }),
-    countPublishedLocations(filters),
-  ]);
+  const features = await queryMapFeatures({
+    bbox: bbox ?? undefined,
+    radius,
+    zoom,
+    filters,
+  });
 
-  return Response.json(
-    { ...features, totalPublished: total },
-    {
-      headers: {
-        "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
-      },
+  return Response.json(features, {
+    headers: {
+      "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
     },
-  );
+  });
 }

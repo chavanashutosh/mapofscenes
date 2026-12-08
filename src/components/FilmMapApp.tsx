@@ -13,11 +13,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import ChromeMoreMenu from "@/components/ChromeMoreMenu";
-import GuidedTour, { type TourStepId } from "@/components/GuidedTour";
+import type { TourStepId } from "@/components/GuidedTour";
 import { IconCrosshair, IconList, IconMap, IconPlus, IconChevron } from "@/components/Icons";
 import ThemeToggle from "@/components/ThemeToggle";
-import LocationList from "@/components/LocationList";
-import LocationPanel from "@/components/LocationPanel";
 import MapLoadingStatus from "@/components/MapLoadingStatus";
 import type { MapFeatureCollection, MapInsets } from "@/components/MapView";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
@@ -43,9 +41,25 @@ import {
 import type { MediaFilter } from "@/lib/media";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
+const MOBILE_RADIUS_KM = 50;
+const MOBILE_NEAR_ZOOM = 10.5;
+const TOUR_SEEN_KEY = "mapofscenes-tour-seen";
+
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
   loading: () => <MapLoadingStatus />,
+});
+
+const LocationList = dynamic(() => import("@/components/LocationList"), {
+  ssr: false,
+});
+
+const LocationPanel = dynamic(() => import("@/components/LocationPanel"), {
+  ssr: false,
+});
+
+const GuidedTour = dynamic(() => import("@/components/GuidedTour"), {
+  ssr: false,
 });
 
 type Props = {
@@ -78,9 +92,20 @@ function subscribeResize(callback: () => void) {
 }
 
 function useViewport() {
-  const width = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1280);
+  // Server snapshot -1 = unknown; treat as mobile so phones don't flash desktop chrome.
+  const width = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => -1);
   const height = useSyncExternalStore(subscribeResize, () => window.innerHeight, () => 800);
   return { width, height };
+}
+
+function appendRadiusParams(
+  params: URLSearchParams,
+  origin: { lat: number; lng: number } | null,
+) {
+  if (!origin) return;
+  params.set("lat", String(origin.lat));
+  params.set("lng", String(origin.lng));
+  params.set("radiusKm", String(MOBILE_RADIUS_KM));
 }
 
 function filtersToParams(opts: {
@@ -120,8 +145,7 @@ function featuresToLocations(fc: MapFeatureCollection | null): FilmLocation[] {
       lng,
       country: String(props.country ?? ""),
       summary: "",
-      imageUrl: String(props.imageUrl ?? ""),
-      posterUrl: String(props.posterUrl ?? "") || undefined,
+      imageUrl: "",
       status: "published",
     });
   }
@@ -186,6 +210,8 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const [adhocPlace, setAdhocPlace] = useState<PlaceGroup | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
+  const [userOrigin, setUserOrigin] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoStatus, setGeoStatus] = useState<"idle" | "pending" | "ready" | "denied">("idle");
 
   const [mapView, setMapView] = useState<{ bounds: Bounds; zoom: number } | null>(null);
   const [featureCollection, setFeatureCollection] = useState<MapFeatureCollection | null>(null);
@@ -200,13 +226,81 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
   const deferredQuery = useDeferredValue(query);
   const { width, height } = useViewport();
-  const isMobile = width < 768;
+  const hydrated = width >= 0;
+  const isMobile = !hydrated || width < 768;
   const fetchSeq = useRef(0);
+  const geoRequested = useRef(false);
 
   useEffect(() => {
+    try {
+      if (localStorage.getItem(TOUR_SEEN_KEY)) return;
+    } catch {
+      /* ignore */
+    }
     const id = window.setTimeout(() => setTourOpen(true), 700);
     return () => window.clearTimeout(id);
   }, []);
+
+  // Warm the MapLibre style cache before the map chunk mounts.
+  useEffect(() => {
+    const theme =
+      document.documentElement.getAttribute("data-theme") === "light"
+        ? "light"
+        : "dark";
+    void import("@/lib/map-style").then((m) => m.loadCinematicStyle(theme));
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem(TOUR_SEEN_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Mobile: request GPS once and anchor the map to a 50 km radius.
+  useEffect(() => {
+    if (!hydrated || !isMobile || geoRequested.current) return;
+    geoRequested.current = true;
+    if (!navigator.geolocation) {
+      setGeoStatus("denied");
+      setToast(tChrome("toastUnavailable"));
+      return;
+    }
+    setGeoStatus("pending");
+    setToast(tChrome("toastFinding"));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserOrigin(origin);
+        setGeoStatus("ready");
+        setToast(null);
+        setFlyBounds(null);
+        setFlyTo({
+          id: "near-me",
+          name: "Near me",
+          title: "Near me",
+          kind: "movie",
+          lat: origin.lat,
+          lng: origin.lng,
+          country: "",
+          summary: "",
+          imageUrl: "",
+          status: "published",
+        });
+      },
+      () => {
+        setGeoStatus("denied");
+        setUserOrigin(null);
+        setFeatureCollection({ type: "FeatureCollection", features: [] });
+        setMapPointCount(0);
+        setPointsStatus("ready");
+        setToast(tChrome("toastDenied"));
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60_000 },
+    );
+  }, [hydrated, isMobile, tChrome]);
 
   const filterParams = useMemo(
     () =>
@@ -221,12 +315,23 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     [deferredQuery, kindFilter, countryFilter, mediaFilter, yearRange, meta.yearBounds],
   );
 
-  // Meta (countries, year bounds, kind counts) — filter-aware.
+  // Meta (countries, year bounds, kind counts) — filter-aware; radius-scoped on mobile.
   useEffect(() => {
+    if (isMobile && (geoStatus === "pending" || geoStatus === "idle")) return;
+    if (isMobile && geoStatus === "denied") {
+      setMeta(EMPTY_META);
+      return;
+    }
+    if (isMobile && geoStatus === "ready" && !userOrigin) return;
+
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
     // kind counts should be kind-agnostic for the chips
     params.delete("kind");
+    if (isMobile && userOrigin) {
+      appendRadiusParams(params, userOrigin);
+      params.set("lite", "1");
+    }
     fetch(`/api/map/meta?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -241,18 +346,39 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [filterParams]);
+  }, [filterParams, isMobile, geoStatus, userOrigin]);
 
-  // Viewport features
+  // Mobile clustering zoom only (radius is GPS-anchored — pan does not refetch).
+  const mobileFetchZoom = isMobile
+    ? Math.round(mapView?.zoom ?? MOBILE_NEAR_ZOOM)
+    : null;
+
+  // Map pins: mobile = GPS 50 km radius; desktop = viewport bbox.
   useEffect(() => {
-    if (!mapView) return;
+    if (isMobile) {
+      if (geoStatus === "pending" || geoStatus === "idle") return;
+      if (geoStatus === "denied" || !userOrigin) {
+        setFeatureCollection({ type: "FeatureCollection", features: [] });
+        setMapPointCount(0);
+        setPointsStatus("ready");
+        return;
+      }
+    } else if (!mapView) {
+      return;
+    }
+
     const seq = ++fetchSeq.current;
     const controller = new AbortController();
     setPointsStatus("loading");
     const params = new URLSearchParams(filterParams);
-    const { west, south, east, north } = mapView.bounds;
-    params.set("bbox", `${west},${south},${east},${north}`);
-    params.set("zoom", String(mapView.zoom));
+    if (isMobile && userOrigin) {
+      appendRadiusParams(params, userOrigin);
+      params.set("zoom", String(mobileFetchZoom ?? MOBILE_NEAR_ZOOM));
+    } else if (mapView) {
+      const { west, south, east, north } = mapView.bounds;
+      params.set("bbox", `${west},${south},${east},${north}`);
+      params.set("zoom", String(mapView.zoom));
+    }
     const timer = window.setTimeout(() => {
       fetch(`/api/map/points?${params}`, { signal: controller.signal })
         .then((res) => {
@@ -272,20 +398,34 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           if (seq !== fetchSeq.current) return;
           setPointsStatus("error");
         });
-    }, 180);
+    }, isMobile ? 0 : 180);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [mapView, filterParams]);
+  }, [mapView, mobileFetchZoom, filterParams, isMobile, geoStatus, userOrigin]);
 
-  // Sidebar list (server-paginated groups)
+  // Sidebar list — deferred on mobile until sheet opens; after pins on desktop.
   useEffect(() => {
+    if (isMobile) {
+      if (!listOpen) return;
+      if (geoStatus === "pending" || geoStatus === "idle") return;
+      if (geoStatus === "denied") {
+        setGroupsTotal(0);
+        setFilmGroups([]);
+        setPlaceGroups([]);
+        return;
+      }
+    } else if (pointsStatus !== "ready") {
+      return;
+    }
+
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
     params.set("browse", browseMode);
     params.set("sort", sort);
     params.set("page", String(page));
+    if (isMobile && userOrigin) appendRadiusParams(params, userOrigin);
     fetch(`/api/map/list?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -306,7 +446,17 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [filterParams, browseMode, sort, page]);
+  }, [
+    filterParams,
+    browseMode,
+    sort,
+    page,
+    isMobile,
+    listOpen,
+    pointsStatus,
+    geoStatus,
+    userOrigin,
+  ]);
 
   // Search suggestions for places/countries
   useEffect(() => {
@@ -616,28 +766,42 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const handleNearMe = () => {
     if (!navigator.geolocation) {
       setToast(tChrome("toastUnavailable"));
+      if (isMobile) setGeoStatus("denied");
       return;
     }
     setToast(tChrome("toastFinding"));
+    if (isMobile) setGeoStatus("pending");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setToast(null);
+        setUserOrigin(origin);
+        if (isMobile) setGeoStatus("ready");
         setFlyBounds(null);
         setFlyTo({
           id: "near-me",
           name: "Near me",
           title: "Near me",
           kind: "movie",
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
+          lat: origin.lat,
+          lng: origin.lng,
           country: "",
           summary: "",
           imageUrl: "",
           status: "published",
         });
       },
-      () => setToast(tChrome("toastDenied")),
-      { timeout: 10000 },
+      () => {
+        setToast(tChrome("toastDenied"));
+        if (isMobile) {
+          setGeoStatus("denied");
+          setUserOrigin(null);
+          setFeatureCollection({ type: "FeatureCollection", features: [] });
+          setMapPointCount(0);
+          setPointsStatus("ready");
+        }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60_000 },
     );
   };
 
@@ -647,8 +811,19 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     setSelectedPlaceKey(null);
   }, []);
 
-  const flyZoom = selectedPlaceKey ? 10.5 : flyTo?.id === "near-me" ? 8 : 9.5;
+  const flyZoom =
+    selectedPlaceKey ? 10.5 : flyTo?.id === "near-me" ? MOBILE_NEAR_ZOOM : 9.5;
   const locationTotal = kindFilter === "all" ? kindCounts.all : kindCounts[kindFilter];
+  const mapInitialView = useMemo(() => {
+    if (!isMobile || !userOrigin) return undefined;
+    return {
+      center: [userOrigin.lng, userOrigin.lat] as [number, number],
+      zoom: MOBILE_NEAR_ZOOM,
+    };
+  }, [isMobile, userOrigin]);
+  const showNearbyDenied = isMobile && geoStatus === "denied";
+  const showMap =
+    !isMobile || geoStatus === "ready" || geoStatus === "denied";
 
   return (
     <div
@@ -701,22 +876,31 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       </header>
 
       <div className={`map-stage ${listOpen ? "list-open" : ""}`} data-tour="map">
-        <MapView
-          featureCollection={featureCollection}
-          locations={viewportLocations}
-          selectedIds={selectedIds}
-          selectedLocations={selectedLocations}
-          onSelect={handleMapSelect}
-          onViewportChange={setMapView}
-          flyToLocation={flyTo}
-          flyToBounds={flyBounds}
-          flyZoom={flyZoom}
-          insets={insets}
-        />
+        {showMap ? (
+          <MapView
+            featureCollection={featureCollection}
+            locations={viewportLocations}
+            selectedIds={selectedIds}
+            selectedLocations={selectedLocations}
+            onSelect={handleMapSelect}
+            onViewportChange={setMapView}
+            flyToLocation={flyTo}
+            flyToBounds={flyBounds}
+            flyZoom={flyZoom}
+            insets={insets}
+            initialView={mapInitialView}
+            liteVisuals={isMobile}
+          />
+        ) : (
+          <MapLoadingStatus />
+        )}
         <div className="map-vignette" aria-hidden />
-        {pointsStatus === "loading" && !featureCollection && (
+        {(pointsStatus === "loading" || (isMobile && geoStatus === "pending")) &&
+          !featureCollection && (
           <div className="toast" role="status">
-            {tChrome("loadingPins")}
+            {isMobile && geoStatus === "pending"
+              ? tChrome("toastFinding")
+              : tChrome("loadingPins")}
           </div>
         )}
         {pointsStatus === "error" && (
@@ -737,10 +921,22 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           </span>
         </div>
 
-        {pointsStatus === "ready" && mapPointCount === 0 && (
+        {showNearbyDenied && (
+          <div className="map-empty" role="status">
+            <p className="map-empty-title">{tChrome("emptyNearbyTitle")}</p>
+            <p>{tChrome("emptyNearbyBody")}</p>
+            <button type="button" className="solid-btn" onClick={handleNearMe}>
+              {tChrome("enableLocation")}
+            </button>
+          </div>
+        )}
+
+        {!showNearbyDenied && pointsStatus === "ready" && mapPointCount === 0 && (
           <div className="map-empty" role="status">
             <p className="map-empty-title">{tChrome("emptyInFrameTitle")}</p>
-            <p>{tChrome("emptyInFrameBody")}</p>
+            <p>
+              {isMobile ? tChrome("emptyNearbyNoneBody") : tChrome("emptyInFrameBody")}
+            </p>
             <button type="button" className="solid-btn" onClick={handleClearFilters}>
               {tList("clearFilters")}
             </button>
@@ -857,7 +1053,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
       <GuidedTour
         open={tourOpen}
-        onClose={() => setTourOpen(false)}
+        onClose={closeTour}
         onStepChange={handleTourStep}
       />
     </div>

@@ -1,5 +1,5 @@
 import { PAGE_SIZE } from "@/lib/list-controls";
-import { parseMapFilters } from "@/lib/db/filters";
+import { parseGeoRadius, parseMapFilters } from "@/lib/db/filters";
 import { queryListGroups } from "@/lib/locations";
 import {
   isBrowserMapRequest,
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const sort = url.searchParams.get("sort") ?? "title-asc";
   const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
   const filters = parseMapFilters(url.searchParams);
+  const radius = parseGeoRadius(url.searchParams);
 
   const result = await queryListGroups({
     browse,
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
     page,
     pageSize: PAGE_SIZE,
     filters,
+    radius,
   });
 
   return Response.json(result, {
