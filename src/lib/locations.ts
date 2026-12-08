@@ -437,41 +437,42 @@ export async function queryMapFeatures(opts: {
 export async function getMapMeta(filters: LocationQueryFilters = {}) {
   const db = getDb();
   const base = whereLocations({ ...filters, status: "published", kind: "all" });
-
-  const [totals] = await db
-    .select({
-      all: count(),
-      movie: sql<number>`SUM(CASE WHEN ${locations.kind} = 'movie' THEN 1 ELSE 0 END)`,
-      yearMin: min(locations.year),
-      yearMax: max(locations.year),
-    })
-    .from(locations)
-    .where(base);
-
-  const countryRows = await db
-    .select({
-      country: locations.country,
-      count: count(),
-    })
-    .from(locations)
-    .where(base)
-    .groupBy(locations.country)
-    .orderBy(desc(count()))
-    .limit(500);
-
   const yearHistWhere = whereLocations({
     ...filters,
     status: "published",
     yearMin: null,
     yearMax: null,
   });
-  const decadeRows = await db.execute<{ decade: number; count: number }>(sql`
-    SELECT (FLOOR(${locations.year} / 10) * 10)::int AS decade, COUNT(*)::int AS count
-    FROM ${locations}
-    WHERE ${yearHistWhere} AND ${locations.year} IS NOT NULL
-    GROUP BY FLOOR(${locations.year} / 10)
-    ORDER BY decade
-  `);
+
+  const [totalsRows, countryRows, decadeRows] = await Promise.all([
+    db
+      .select({
+        all: count(),
+        movie: sql<number>`SUM(CASE WHEN ${locations.kind} = 'movie' THEN 1 ELSE 0 END)`,
+        yearMin: min(locations.year),
+        yearMax: max(locations.year),
+      })
+      .from(locations)
+      .where(base),
+    db
+      .select({
+        country: locations.country,
+        count: count(),
+      })
+      .from(locations)
+      .where(base)
+      .groupBy(locations.country)
+      .orderBy(desc(count()))
+      .limit(500),
+    db.execute<{ decade: number; count: number }>(sql`
+      SELECT (FLOOR(${locations.year} / 10) * 10)::int AS decade, COUNT(*)::int AS count
+      FROM ${locations}
+      WHERE ${yearHistWhere} AND ${locations.year} IS NOT NULL
+      GROUP BY FLOOR(${locations.year} / 10)
+      ORDER BY decade
+    `),
+  ]);
+  const totals = totalsRows[0];
 
   const all = Number(totals?.all ?? 0);
   const movie = Number(totals?.movie ?? 0);
@@ -491,6 +492,48 @@ export async function getMapMeta(filters: LocationQueryFilters = {}) {
   };
 }
 
+type ListGroup = {
+  key: string;
+  title?: string;
+  name?: string;
+  kind?: string;
+  year?: number;
+  country?: string;
+  lat?: number;
+  lng?: number;
+  imageUrl: string;
+  posterUrl?: string;
+  locations: FilmLocation[];
+};
+
+const listTotalCache = new Map<string, { total: number; expires: number }>();
+
+function listCacheKey(
+  browse: string,
+  filters: LocationQueryFilters,
+): string {
+  return JSON.stringify({
+    browse,
+    q: filters.q ?? "",
+    kind: filters.kind ?? "all",
+    country: filters.country ?? "all",
+    yearMin: filters.yearMin ?? null,
+    yearMax: filters.yearMax ?? null,
+    media: filters.media ?? "all",
+  });
+}
+
+async function cachedGroupTotal(
+  key: string,
+  compute: () => Promise<number>,
+): Promise<number> {
+  const hit = listTotalCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.total;
+  const total = await compute();
+  listTotalCache.set(key, { total, expires: Date.now() + 60_000 });
+  return total;
+}
+
 export async function queryListGroups(opts: {
   browse: "films" | "places";
   sort: string;
@@ -501,107 +544,105 @@ export async function queryListGroups(opts: {
   total: number;
   page: number;
   pageSize: number;
-  groups: Array<{
-    key: string;
-    title?: string;
-    name?: string;
-    kind?: string;
-    year?: number;
-    country?: string;
-    lat?: number;
-    lng?: number;
-    imageUrl: string;
-    posterUrl?: string;
-    locations: FilmLocation[];
-  }>;
+  groups: ListGroup[];
 }> {
   const db = getDb();
   const page = Math.max(1, opts.page);
   const pageSize = Math.min(Math.max(opts.pageSize, 1), 50);
   const offset = (page - 1) * pageSize;
   const where = whereLocations({ ...opts.filters, status: "published" });
+  const cacheKey = listCacheKey(opts.browse, opts.filters);
 
   if (opts.browse === "films") {
     let orderSql;
     switch (opts.sort) {
       case "title-desc":
-        orderSql = sql`g.title DESC`;
+        orderSql = sql`title DESC, kind ASC, year ASC NULLS LAST`;
         break;
       case "year-newest":
-        orderSql = sql`g.year DESC NULLS LAST, g.title ASC`;
+        orderSql = sql`year DESC NULLS LAST, title ASC, kind ASC`;
         break;
       case "year-oldest":
-        orderSql = sql`g.year ASC NULLS LAST, g.title ASC`;
+        orderSql = sql`year ASC NULLS LAST, title ASC, kind ASC`;
         break;
       case "country-asc":
-        orderSql = sql`g.country ASC, g.title ASC`;
+        // Country varies inside a title group; keep title order for index use.
+        orderSql = sql`title ASC, kind ASC, year ASC NULLS LAST`;
         break;
       default:
-        orderSql = sql`g.title ASC`;
+        orderSql = sql`title ASC, kind ASC, year ASC NULLS LAST`;
     }
 
-    const countRows = await db.execute<{ n: number }>(sql`
-      SELECT COUNT(*)::int AS n FROM (
-        SELECT 1
-        FROM ${locations}
-        WHERE ${where}
-        GROUP BY title, kind, year
-      ) t
-    `);
-    const total = Number(countRows[0]?.n ?? 0);
+    const total = await cachedGroupTotal(cacheKey, async () => {
+      const countRows = await db.execute<{ n: number }>(sql`
+        SELECT COUNT(*)::int AS n FROM (
+          SELECT 1
+          FROM ${locations}
+          WHERE ${where}
+          GROUP BY title, kind, year
+        ) t
+      `);
+      return Number(countRows[0]?.n ?? 0);
+    });
 
+    // Lightweight page of group keys — no ARRAY_AGG over the whole table.
     const groupRows = await db.execute<{
       title: string;
       kind: string;
       year: number | null;
-      country: string;
-      image_url: string;
-      poster_url: string | null;
     }>(sql`
-      SELECT * FROM (
-        SELECT
-          title,
-          kind,
-          year,
-          MIN(country) AS country,
-          (ARRAY_AGG(image_url ORDER BY CASE WHEN image_url <> '' THEN 0 ELSE 1 END))[1] AS image_url,
-          (ARRAY_AGG(poster_url ORDER BY CASE WHEN poster_url IS NOT NULL AND poster_url <> '' THEN 0 ELSE 1 END))[1] AS poster_url
-        FROM ${locations}
-        WHERE ${where}
-        GROUP BY title, kind, year
-      ) g
+      SELECT title, kind, year
+      FROM ${locations}
+      WHERE ${where}
+      GROUP BY title, kind, year
       ORDER BY ${orderSql}
       LIMIT ${pageSize} OFFSET ${offset}
     `);
 
-    const groups = [];
-    for (const g of groupRows) {
-      const locRows = await db
-        .select()
-        .from(locations)
-        .where(
-          and(
-            where,
-            eq(locations.title, g.title),
-            eq(locations.kind, g.kind),
-            g.year == null
-              ? sql`${locations.year} IS NULL`
-              : eq(locations.year, g.year),
-          ),
-        )
-        .orderBy(asc(locations.name))
-        .limit(40);
-      const locs = locRows.map(rowToFilmLocation);
-      groups.push({
-        key: `${g.title.toLowerCase()}|${g.kind}|${g.year ?? ""}`,
+    if (!groupRows.length) {
+      return { total, page, pageSize, groups: [] };
+    }
+
+    const groupMatch = sql.join(
+      groupRows.map(
+        (g) => sql`(
+          ${locations.title} = ${g.title}
+          AND ${locations.kind} = ${g.kind}
+          AND ${locations.year} IS NOT DISTINCT FROM ${g.year}
+        )`,
+      ),
+      sql` OR `,
+    );
+
+    const locRows = await db
+      .select()
+      .from(locations)
+      .where(and(where, sql`(${groupMatch})`))
+      .orderBy(asc(locations.title), asc(locations.kind), asc(locations.name));
+
+    const byKey = new Map<string, FilmLocation[]>();
+    for (const row of locRows) {
+      const key = `${row.title.toLowerCase()}|${row.kind}|${row.year ?? ""}`;
+      const list = byKey.get(key) ?? [];
+      if (list.length < 40) list.push(rowToFilmLocation(row));
+      byKey.set(key, list);
+    }
+
+    const groups: ListGroup[] = groupRows.map((g) => {
+      const key = `${g.title.toLowerCase()}|${g.kind}|${g.year ?? ""}`;
+      const locs = byKey.get(key) ?? [];
+      const withImage = locs.find((l) => l.imageUrl);
+      const withPoster = locs.find((l) => l.posterUrl);
+      return {
+        key,
         title: g.title,
         kind: g.kind,
         year: g.year ?? undefined,
-        imageUrl: g.image_url ?? "",
-        posterUrl: g.poster_url ?? undefined,
+        imageUrl: withImage?.imageUrl ?? "",
+        posterUrl: withPoster?.posterUrl,
         locations: locs,
-      });
-    }
+      };
+    });
 
     return { total, page, pageSize, groups };
   }
@@ -610,86 +651,114 @@ export async function queryListGroups(opts: {
   let placeOrder;
   switch (opts.sort) {
     case "title-desc":
-      placeOrder = sql`g.name DESC`;
+      placeOrder = sql`name_key DESC, country_key ASC`;
       break;
     case "country-asc":
-      placeOrder = sql`g.country ASC, g.name ASC`;
+      placeOrder = sql`country_key ASC, name_key ASC`;
       break;
     case "year-newest":
-      placeOrder = sql`g.max_year DESC NULLS LAST, g.name ASC`;
+      placeOrder = sql`max_year DESC NULLS LAST, name_key ASC`;
       break;
     case "year-oldest":
-      placeOrder = sql`g.min_year ASC NULLS LAST, g.name ASC`;
+      placeOrder = sql`min_year ASC NULLS LAST, name_key ASC`;
       break;
     default:
-      placeOrder = sql`g.name ASC`;
+      placeOrder = sql`name_key ASC, country_key ASC`;
   }
 
-  const placeCount = await db.execute<{ n: number }>(sql`
-    SELECT COUNT(*)::int AS n FROM (
-      SELECT 1
-      FROM ${locations}
-      WHERE ${where}
-      GROUP BY lower(name), lower(country), ROUND(lat::numeric, 3), ROUND(lng::numeric, 3)
-    ) t
-  `);
-  const total = Number(placeCount[0]?.n ?? 0);
+  const total = await cachedGroupTotal(cacheKey, async () => {
+    const placeCount = await db.execute<{ n: number }>(sql`
+      SELECT COUNT(*)::int AS n FROM (
+        SELECT 1
+        FROM ${locations}
+        WHERE ${where}
+        GROUP BY lower(name), lower(country), ROUND(lat::numeric, 3), ROUND(lng::numeric, 3)
+      ) t
+    `);
+    return Number(placeCount[0]?.n ?? 0);
+  });
 
   const placeRows = await db.execute<{
     name: string;
     country: string;
     lat: number;
     lng: number;
-    image_url: string;
-    poster_url: string | null;
+    name_key: string;
+    country_key: string;
+    lat_key: number;
+    lng_key: number;
   }>(sql`
-    SELECT * FROM (
-      SELECT
-        (ARRAY_AGG(name))[1] AS name,
-        (ARRAY_AGG(country))[1] AS country,
-        AVG(lat)::float8 AS lat,
-        AVG(lng)::float8 AS lng,
-        MAX(year) AS max_year,
-        MIN(year) AS min_year,
-        (ARRAY_AGG(image_url ORDER BY CASE WHEN image_url <> '' THEN 0 ELSE 1 END))[1] AS image_url,
-        (ARRAY_AGG(poster_url ORDER BY CASE WHEN poster_url IS NOT NULL AND poster_url <> '' THEN 0 ELSE 1 END))[1] AS poster_url
-      FROM ${locations}
-      WHERE ${where}
-      GROUP BY lower(name), lower(country), ROUND(lat::numeric, 3), ROUND(lng::numeric, 3)
-    ) g
+    SELECT
+      MIN(name) AS name,
+      MIN(country) AS country,
+      AVG(lat)::float8 AS lat,
+      AVG(lng)::float8 AS lng,
+      lower(name) AS name_key,
+      lower(country) AS country_key,
+      ROUND(lat::numeric, 3)::float8 AS lat_key,
+      ROUND(lng::numeric, 3)::float8 AS lng_key,
+      MAX(year) AS max_year,
+      MIN(year) AS min_year
+    FROM ${locations}
+    WHERE ${where}
+    GROUP BY lower(name), lower(country), ROUND(lat::numeric, 3), ROUND(lng::numeric, 3)
     ORDER BY ${placeOrder}
     LIMIT ${pageSize} OFFSET ${offset}
   `);
 
-  const groups = [];
-  for (const g of placeRows) {
+  if (!placeRows.length) {
+    return { total, page, pageSize, groups: [] };
+  }
+
+  const placeMatch = sql.join(
+    placeRows.map(
+      (g) => sql`(
+        lower(${locations.name}) = ${g.name_key}
+        AND lower(${locations.country}) = ${g.country_key}
+        AND ROUND(${locations.lat}::numeric, 3) = ${g.lat_key}
+        AND ROUND(${locations.lng}::numeric, 3) = ${g.lng_key}
+      )`,
+    ),
+    sql` OR `,
+  );
+
+  const placeLocRows = await db
+    .select()
+    .from(locations)
+    .where(and(where, sql`(${placeMatch})`))
+    .orderBy(asc(locations.title), asc(locations.name));
+
+  const placeByKey = new Map<string, FilmLocation[]>();
+  for (const row of placeLocRows) {
+    const key = `${row.name.toLowerCase()}|${row.country.toLowerCase()}|${row.lat.toFixed(3)}|${row.lng.toFixed(3)}`;
+    const list = placeByKey.get(key) ?? [];
+    if (list.length < 40) list.push(rowToFilmLocation(row));
+    placeByKey.set(key, list);
+  }
+
+  const groups: ListGroup[] = placeRows.map((g) => {
     const lat = Number(g.lat);
     const lng = Number(g.lng);
-    const locRows = await db
-      .select()
-      .from(locations)
-      .where(
-        and(
-          where,
-          sql`lower(${locations.name}) = lower(${g.name})`,
-          sql`lower(${locations.country}) = lower(${g.country})`,
-          sql`ROUND(${locations.lat}::numeric, 3) = ROUND(${lat}::numeric, 3)`,
-          sql`ROUND(${locations.lng}::numeric, 3) = ROUND(${lng}::numeric, 3)`,
-        ),
-      )
-      .orderBy(asc(locations.title))
-      .limit(40);
-    groups.push({
+    const key = `${g.name_key}|${g.country_key}|${Number(g.lat_key).toFixed(3)}|${Number(g.lng_key).toFixed(3)}`;
+    const locs =
+      placeByKey.get(key) ??
+      placeByKey.get(
+        `${g.name.toLowerCase()}|${g.country.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`,
+      ) ??
+      [];
+    const withImage = locs.find((l) => l.imageUrl);
+    const withPoster = locs.find((l) => l.posterUrl);
+    return {
       key: `${g.name}|${g.country}|${lat.toFixed(3)}|${lng.toFixed(3)}`,
       name: g.name,
       country: g.country,
       lat,
       lng,
-      imageUrl: g.image_url ?? "",
-      posterUrl: g.poster_url ?? undefined,
-      locations: locRows.map(rowToFilmLocation),
-    });
-  }
+      imageUrl: withImage?.imageUrl ?? "",
+      posterUrl: withPoster?.posterUrl,
+      locations: locs,
+    };
+  });
 
   return { total, page, pageSize, groups };
 }

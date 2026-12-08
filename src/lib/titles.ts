@@ -71,11 +71,19 @@ export async function searchTitles(query: string, limit = 8): Promise<TitleEntry
   const q = normalizeTitle(query);
   if (!q) return [];
   const db = getDb();
-  const pattern = `%${q.replace(/[%_]/g, "\\$&")}%`;
+  const escaped = q.replace(/[%_]/g, "\\$&");
+  const prefix = `${escaped}%`;
+  const contains = `%${escaped}%`;
+  // Prefer prefix matches (btree-friendly); fall back to contains via trigram.
   const rows = await db
     .select()
     .from(titles)
-    .where(sql`${titles.searchText} ILIKE ${pattern} ESCAPE '\\'`)
+    .where(
+      sql`(
+        ${titles.searchText} LIKE ${prefix} ESCAPE '\\'
+        OR ${titles.searchText} ILIKE ${contains} ESCAPE '\\'
+      )`,
+    )
     .orderBy(desc(titles.sitelinks), asc(titles.title))
     .limit(Math.min(Math.max(limit, 1), 25) * 4);
 

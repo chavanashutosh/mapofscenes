@@ -130,6 +130,9 @@ async function ensureSchema(sql) {
   await sql`CREATE INDEX IF NOT EXISTS locations_title_idx ON locations (title)`;
   await sql`CREATE INDEX IF NOT EXISTS locations_name_idx ON locations (name)`;
   await sql`CREATE INDEX IF NOT EXISTS titles_search_text_idx ON titles (search_text)`;
+  // Speeds up sidebar list GROUP BY title/kind/year and map browse.
+  await sql`CREATE INDEX IF NOT EXISTS locations_status_title_kind_year_idx ON locations (status, title, kind, year)`;
+  await sql`CREATE INDEX IF NOT EXISTS locations_status_name_lower_idx ON locations (status, lower(name), lower(country))`;
 }
 
 async function importLocations(sql) {
