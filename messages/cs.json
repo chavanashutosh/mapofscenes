@@ -258,6 +258,30 @@
     "addLocation": "Přidat místo",
     "noLocationTitle": "Zatím žádné místo natáčení",
     "noLocationBody": "Zatím nikdo nezaznamenal, kde se natáčelo. Znáte místo? Přidejte ho a po kontrole se zveřejní.",
-    "locationsHeading": "Místa natáčení"
+    "locationsHeading": "Místa natáčení",
+    "funFacts": "Zajímavosti",
+    "factsSource": "Podle Wikidat a katalogu Map of Scenes.",
+    "posterCredit": "Plakát: {credit}",
+    "fact": {
+      "locations": "Natáčeno na {count, plural, one {# místě} few {# místech} other {# místech}} v {countries, plural, one {# zemi} few {# zemích} other {# zemích}}",
+      "locationsOneCountry": "Natáčeno na {count, plural, one {# místě} few {# místech} other {# místech}} – země: {country}",
+      "shared": "{place} je také místem natáčení titulu {example}",
+      "sharedMore": "{place} je také místem natáčení titulu {example} a {others, plural, one {# dalšího titulu} few {# dalších titulů} other {# dalších titulů}}",
+      "studio": "Částečně natáčeno: {place}",
+      "director": "Režie: {names}",
+      "cast": "Hrají: {names}",
+      "composer": "Hudba: {names}",
+      "basedOn": "Předloha: {names}",
+      "language": "Původní jazyk: {names}",
+      "country": "Země původu: {names}",
+      "awardsOne": "Ocenění: {top}",
+      "awards": "Ocenění ({count, number}), mimo jiné: {top}",
+      "awardsCount": "Získaná ocenění: {count, number}",
+      "nominations": "Nominace: {count, number}",
+      "boxOffice": "Tržby: {amount}",
+      "budget": "Rozpočet: {amount}",
+      "runtime": "Stopáž: {minutes, number} minut",
+      "yearPeers": "Jeden z {count, plural, one {# titulu} few {# titulů} other {# titulů}} z roku {year} v katalogu"
+    }
   }
 }

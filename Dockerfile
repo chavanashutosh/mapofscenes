@@ -32,6 +32,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/data ./data
 COPY --from=builder --chown=nextjs:nodejs /app/data/locations.json ./seed/locations.json
 COPY --from=builder --chown=nextjs:nodejs /app/data/studio-locations.json ./seed/studio-locations.json
 COPY --from=builder --chown=nextjs:nodejs /app/data/titles.json ./seed/titles.json
+COPY --from=builder --chown=nextjs:nodejs /app/data/title-extras.json ./seed/title-extras.json
 # One-shot seed into Postgres when tables are empty.
 COPY --from=builder /app/scripts/bootstrap-import.mjs ./scripts/bootstrap-import.mjs
 COPY --from=builder /app/node_modules/postgres ./node_modules/postgres

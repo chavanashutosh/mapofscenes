@@ -1,10 +1,22 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client";
 import { getLocationsForTitle } from "./locations";
 import { locations, titles } from "./db/schema";
 import type { FilmLocation, LocationKind } from "./types";
 
 const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+
+/** Template-based fact, rendered via messages Title.fact.* (data only, never free text). */
+export type TitleFact =
+  | { t: "locations"; count: number; countries: number; country?: string }
+  | { t: "shared"; place: string; example: string; others: number }
+  | { t: "studio"; place: string }
+  | { t: "director" | "cast" | "composer" | "basedOn" | "language" | "country"; names: string[] }
+  | { t: "awards"; count: number; top: string }
+  | { t: "nominations"; count: number }
+  | { t: "boxOffice" | "budget"; amount: number; currency: string }
+  | { t: "runtime"; minutes: number }
+  | { t: "yearPeers"; year: number; count: number };
 
 export type TitleEntry = {
   qid: string;
@@ -14,6 +26,8 @@ export type TitleEntry = {
   year?: number;
   country?: string;
   posterUrl?: string;
+  posterCredit?: string;
+  facts?: TitleFact[];
   locationCount: number;
 };
 
@@ -51,8 +65,10 @@ async function locationCountsByQid(qids: string[]): Promise<Map<string, number>>
   );
 }
 
+type TitleRowLite = Omit<typeof titles.$inferSelect, "facts"> & { facts?: unknown[] | null };
+
 function toEntry(
-  row: typeof titles.$inferSelect,
+  row: TitleRowLite,
   locationCount: number,
 ): TitleEntry {
   return {
@@ -63,6 +79,8 @@ function toEntry(
     year: row.year ?? undefined,
     country: row.country || undefined,
     posterUrl: posterUrlFromFile(row.posterFile),
+    posterCredit: row.posterCredit || undefined,
+    facts: Array.isArray(row.facts) ? (row.facts as TitleFact[]) : undefined,
     locationCount,
   };
 }
@@ -75,8 +93,11 @@ export async function searchTitles(query: string, limit = 8): Promise<TitleEntry
   const prefix = `${escaped}%`;
   const contains = `%${escaped}%`;
   // Prefer prefix matches (btree-friendly); fall back to contains via trigram.
+  // Skip the facts JSON in search results to keep the payload small.
+  const { facts: _facts, ...liteColumns } = getTableColumns(titles);
+  void _facts;
   const rows = await db
-    .select()
+    .select(liteColumns)
     .from(titles)
     .where(
       sql`(

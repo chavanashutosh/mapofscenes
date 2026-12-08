@@ -2,6 +2,7 @@
  * Production bootstrap: load data/*.json into Postgres.
  * - Locations import if locations table is empty
  * - Titles import if titles table is empty (includes movies with 0 locations)
+ * - Title extras (posters, credits, fun facts) if no title has facts yet
  * Uses the `postgres` package only (copied into the runner image).
  */
 import { readFile, stat } from "fs/promises";
@@ -122,6 +123,8 @@ async function ensureSchema(sql) {
       search_text text NOT NULL DEFAULT ''
     )
   `;
+  await sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS poster_credit text`;
+  await sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS facts jsonb`;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_lat_lng_idx ON locations (status, lat, lng)`;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_country_idx ON locations (status, country)`;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_kind_idx ON locations (status, kind)`;
@@ -289,6 +292,52 @@ async function importTitles(sql) {
   }
 }
 
+const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+
+/** data/title-extras.json rows: [qid, posterFile, posterCredit, posterLicence, facts] */
+async function importTitleExtras(sql) {
+  const [{ count }] = await sql`SELECT count(*)::int AS count FROM titles WHERE facts IS NOT NULL`;
+  if (count > 0 && !force) {
+    console.log(`[bootstrap-import] ${count} titles already have facts — skip extras`);
+    return;
+  }
+  const file = await readJson(await resolveSeedFile("title-extras.json"), { rows: [] });
+  const rows = Array.isArray(file?.rows) ? file.rows : [];
+  console.log(`[bootstrap-import] Applying extras to ${rows.length} titles…`);
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500);
+    const values = chunk.map(([qid, pf, credit, licence, facts]) => [
+      qid,
+      pf || null,
+      [credit, licence].filter(Boolean).join(" · ") || null,
+      facts ? JSON.stringify(facts) : null,
+    ]);
+    await sql`
+      UPDATE titles AS t SET
+        poster_file = COALESCE(v.pf, t.poster_file),
+        poster_credit = COALESCE(v.pc, t.poster_credit),
+        facts = COALESCE(v.f::jsonb, t.facts)
+      FROM (VALUES ${sql(values)}) AS v(qid, pf, pc, f)
+      WHERE t.qid = v.qid
+    `;
+    const pv = chunk
+      .filter((r) => r[1])
+      .map(([qid, pf, credit, licence]) => [
+        qid,
+        COMMONS + encodeURIComponent(String(pf).replace(/ /g, "_")),
+        credit || "Wikimedia Commons",
+        [licence, "Wikimedia Commons"].filter(Boolean).join(" · "),
+      ]);
+    if (pv.length) {
+      await sql`
+        UPDATE locations AS l SET poster_url = v.url, poster_credit = v.pc, poster_licence = v.pl
+        FROM (VALUES ${sql(pv)}) AS v(qid, url, pc, pl)
+        WHERE l.title_qid = v.qid AND COALESCE(l.poster_url, '') = ''
+      `;
+    }
+  }
+}
+
 async function main() {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
@@ -303,6 +352,7 @@ async function main() {
     // Free location heap before parsing titles.json (~40MB / 543k rows).
     if (typeof global.gc === "function") global.gc();
     await importTitles(sql);
+    await importTitleExtras(sql);
     console.log("[bootstrap-import] Done.");
   } finally {
     await sql.end({ timeout: 5 });

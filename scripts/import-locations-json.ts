@@ -1,5 +1,6 @@
 /**
- * One-shot import: data/locations.json + data/studio-locations.json + data/titles.json → Postgres.
+ * One-shot import: data/locations.json + data/studio-locations.json + data/titles.json
+ * (+ data/title-extras.json: Commons posters, credits and fun facts) → Postgres.
  *
  * Usage:
  *   DATABASE_URL=postgres://... npx tsx scripts/import-locations-json.ts
@@ -24,6 +25,11 @@ type TitleRow = [
   number,
   string[],
 ];
+
+/** [qid, posterFile, posterCredit, posterLicence, facts] — see data/title-extras.json */
+type ExtrasRow = [string, string, string, string, unknown[] | null];
+
+const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
 
 function normalizeSearch(title: string, original: string): string {
   const parts = [title, original].filter(Boolean).join(" ");
@@ -106,6 +112,8 @@ async function main() {
       search_text text NOT NULL DEFAULT ''
     )
   `);
+  await db.execute(sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS poster_credit text`);
+  await db.execute(sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS facts jsonb`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_lat_lng_idx ON locations (status, lat, lng)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_country_idx ON locations (status, country)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_kind_idx ON locations (status, kind)`);
@@ -115,8 +123,10 @@ async function main() {
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_name_idx ON locations (name)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS titles_search_text_idx ON titles (search_text)`);
 
+  // EXTRAS_ONLY=1 skips the location/title upserts and only applies data/title-extras.json.
+  const extrasOnly = process.env.EXTRAS_ONLY === "1";
   const batchSize = 500;
-  for (let i = 0; i < all.length; i += batchSize) {
+  for (let i = 0; !extrasOnly && i < all.length; i += batchSize) {
     const batch = all.slice(i, i + batchSize).map(filmLocationToRow);
     await db
       .insert(locations)
@@ -150,7 +160,7 @@ async function main() {
     console.log(`  locations ${Math.min(i + batchSize, all.length)} / ${all.length}`);
   }
 
-  const titleRows = titlesFile.rows ?? [];
+  const titleRows = extrasOnly ? [] : (titlesFile.rows ?? []);
   console.log(`Importing ${titleRows.length} titles…`);
   for (let i = 0; i < titleRows.length; i += batchSize) {
     const batch = titleRows.slice(i, i + batchSize).map((r) => ({
@@ -197,6 +207,47 @@ async function main() {
       FROM (VALUES ${values}) AS v(id, qid)
       WHERE l.id = v.id AND l.title_qid IS DISTINCT FROM v.qid
     `);
+  }
+
+  // Posters, credits and fun facts for titles (+ fill missing location posters).
+  const extras = await readJson<{ rows?: ExtrasRow[] }>(path.join(dataDir, "title-extras.json"), {
+    rows: [],
+  });
+  const extraRows = extras.rows ?? [];
+  console.log(`Applying extras to ${extraRows.length} titles…`);
+  for (let i = 0; i < extraRows.length; i += 500) {
+    const chunk = extraRows.slice(i, i + 500);
+    const values = sql.join(
+      chunk.map(
+        ([qid, file, credit, licence, facts]) =>
+          sql`(${qid}, ${file || null}, ${[credit, licence].filter(Boolean).join(" · ") || null}, ${facts ? JSON.stringify(facts) : null})`,
+      ),
+      sql`, `,
+    );
+    await db.execute(sql`
+      UPDATE titles AS t SET
+        poster_file = COALESCE(v.pf, t.poster_file),
+        poster_credit = COALESCE(v.pc, t.poster_credit),
+        facts = COALESCE(v.f::jsonb, t.facts)
+      FROM (VALUES ${values}) AS v(qid, pf, pc, f)
+      WHERE t.qid = v.qid
+    `);
+    const withPoster = chunk.filter((r) => r[1]);
+    if (withPoster.length) {
+      const pv = sql.join(
+        withPoster.map(
+          ([qid, file, credit, licence]) =>
+            sql`(${qid}, ${COMMONS + encodeURIComponent(file.replace(/ /g, "_"))}, ${credit || "Wikimedia Commons"}, ${[licence, "Wikimedia Commons"].filter(Boolean).join(" · ")})`,
+        ),
+        sql`, `,
+      );
+      await db.execute(sql`
+        UPDATE locations AS l SET poster_url = v.url, poster_credit = v.pc, poster_licence = v.pl
+        FROM (VALUES ${pv}) AS v(qid, url, pc, pl)
+        WHERE l.title_qid = v.qid AND COALESCE(l.poster_url, '') = ''
+      `);
+    }
+    if ((i / 500) % 40 === 0) console.log(`  extras ${Math.min(i + 500, extraRows.length)} / ${extraRows.length}`);
   }
 
   // Fast substring search over ~450k titles (searchTitles uses ILIKE '%q%').

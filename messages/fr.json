@@ -258,6 +258,30 @@
     "addLocation": "Ajouter un lieu",
     "noLocationTitle": "Pas encore de lieu de tournage",
     "noLocationBody": "Personne n’a encore indiqué où ce titre a été tourné. Vous connaissez un lieu ? Ajoutez-le : il sera publié après vérification.",
-    "locationsHeading": "Lieux de tournage"
+    "locationsHeading": "Lieux de tournage",
+    "funFacts": "Le saviez-vous ?",
+    "factsSource": "D’après Wikidata et le catalogue Map of Scenes.",
+    "posterCredit": "Affiche : {credit}",
+    "fact": {
+      "locations": "Tourné dans {count, plural, one {# lieu} other {# lieux}} répartis sur {countries, plural, one {# pays} other {# pays}}",
+      "locationsOneCountry": "Tourné dans {count, plural, one {# lieu} other {# lieux}} – pays : {country}",
+      "shared": "{place} est aussi un lieu de tournage de {example}",
+      "sharedMore": "{place} est aussi un lieu de tournage de {example} et de {others, plural, one {# autre titre} other {# autres titres}}",
+      "studio": "Tourné en partie à : {place}",
+      "director": "Réalisation : {names}",
+      "cast": "Avec {names}",
+      "composer": "Musique : {names}",
+      "basedOn": "D’après : {names}",
+      "language": "Langue originale : {names}",
+      "country": "Pays de production : {names}",
+      "awardsOne": "Récompense : {top}",
+      "awards": "{count, plural, one {# récompense} other {# récompenses}}, dont : {top}",
+      "awardsCount": "{count, plural, one {# récompense} other {# récompenses}} remportées",
+      "nominations": "{count, plural, one {# nomination} other {# nominations}}",
+      "boxOffice": "Box-office : {amount}",
+      "budget": "Budget : {amount}",
+      "runtime": "Durée : {minutes, number} minutes",
+      "yearPeers": "L’un des {count, plural, one {# titre} other {# titres}} de {year} au catalogue"
+    }
   }
 }

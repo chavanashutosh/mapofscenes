@@ -258,6 +258,30 @@
     "addLocation": "Drehort hinzufügen",
     "noLocationTitle": "Noch kein Drehort",
     "noLocationBody": "Bisher hat niemand eingetragen, wo hier gedreht wurde. Kennst du einen Ort? Füge ihn hinzu – nach der Prüfung ist er online.",
-    "locationsHeading": "Drehorte"
+    "locationsHeading": "Drehorte",
+    "funFacts": "Wissenswertes",
+    "factsSource": "Aus Wikidata und dem Map-of-Scenes-Katalog.",
+    "posterCredit": "Poster: {credit}",
+    "fact": {
+      "locations": "Gedreht an {count, plural, one {# Drehort} other {# Drehorten}} in {countries, plural, one {# Land} other {# Ländern}}",
+      "locationsOneCountry": "Gedreht an {count, plural, one {# Drehort} other {# Drehorten}} – Land: {country}",
+      "shared": "{place} ist auch Drehort von {example}",
+      "sharedMore": "{place} ist auch Drehort von {example} und {others, plural, one {# weiteren Titel} other {# weiteren Titeln}}",
+      "studio": "Teilweise gedreht in: {place}",
+      "director": "Regie: {names}",
+      "cast": "Mit {names}",
+      "composer": "Musik: {names}",
+      "basedOn": "Vorlage: {names}",
+      "language": "Originalsprache: {names}",
+      "country": "Produktionsland: {names}",
+      "awardsOne": "Ausgezeichnet mit: {top}",
+      "awards": "{count, plural, one {# Auszeichnung} other {# Auszeichnungen}}, darunter: {top}",
+      "awardsCount": "{count, plural, one {# Auszeichnung} other {# Auszeichnungen}} gewonnen",
+      "nominations": "{count, plural, one {# Nominierung} other {# Nominierungen}}",
+      "boxOffice": "Einspielergebnis: {amount}",
+      "budget": "Budget: {amount}",
+      "runtime": "Laufzeit: {minutes, number} Minuten",
+      "yearPeers": "Einer von {count, plural, one {# Titel} other {# Titeln}} aus {year} im Katalog"
+    }
   }
 }

@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   pgTable,
   real,
   text,
@@ -56,6 +57,8 @@ export const titles = pgTable(
     year: integer("year"),
     country: text("country"),
     posterFile: text("poster_file"),
+    posterCredit: text("poster_credit"), // "Artist · Licence" for Commons posters
+    facts: jsonb("facts").$type<unknown[]>(), // TitleFact[] built from Wikidata + our locations
     sitelinks: integer("sitelinks").notNull().default(0),
     searchText: text("search_text").notNull().default(""),
   },

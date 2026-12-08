@@ -3445,3 +3445,34 @@ html[data-theme="light"] .guided-tour-spotlight {
 .title-head .form-hint {
   margin-top: 0.75rem;
 }
+
+/* Fun facts on the title page */
+.title-facts {
+  margin: 1.25rem 0;
+}
+.title-facts-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0.4rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.title-facts-list li {
+  position: relative;
+  padding: 0.55rem 0.75rem 0.55rem 1.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  line-height: 1.4;
+}
+.title-facts-list li::before {
+  content: "★";
+  position: absolute;
+  left: 0.6rem;
+  top: 0.55rem;
+  font-size: 0.75em;
+  opacity: 0.6;
+}
+.title-poster-credit {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}

@@ -1,14 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { IconArrowLeft, IconFilm, IconPin, IconPlus, IconTv } from "@/components/Icons";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import { boundsOf } from "@/lib/catalog";
 import { sizedImage } from "@/lib/media";
-import type { TitleEntry } from "@/lib/titles";
+import type { TitleEntry, TitleFact } from "@/lib/titles";
 import type { FilmLocation } from "@/lib/types";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -32,6 +32,82 @@ function Poster({ src, title }: { src?: string; title: string }) {
       className="title-poster"
       onError={() => setFailed(true)}
     />
+  );
+}
+
+function FunFacts({ facts }: { facts: TitleFact[] }) {
+  const t = useTranslations("Title");
+  const locale = useLocale();
+  const list = (names: string[]) => {
+    try {
+      return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(names);
+    } catch {
+      return names.join(", ");
+    }
+  };
+  const money = (amount: number, currency: string) => {
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        notation: amount >= 1e6 ? "compact" : "standard",
+        maximumFractionDigits: amount >= 1e6 ? 1 : 0,
+      }).format(amount);
+    } catch {
+      return `${amount.toLocaleString(locale)} ${currency}`;
+    }
+  };
+  const render = (f: TitleFact): string | null => {
+    switch (f.t) {
+      case "locations":
+        return f.country
+          ? t("fact.locationsOneCountry", { count: f.count, country: f.country })
+          : t("fact.locations", { count: f.count, countries: f.countries });
+      case "shared":
+        return f.others > 0
+          ? t("fact.sharedMore", { place: f.place, example: f.example, others: f.others })
+          : t("fact.shared", { place: f.place, example: f.example });
+      case "studio":
+        return t("fact.studio", { place: f.place });
+      case "director":
+      case "cast":
+      case "composer":
+      case "basedOn":
+      case "language":
+      case "country":
+        return f.names?.length ? t(`fact.${f.t}`, { names: list(f.names) }) : null;
+      case "awards":
+        if (f.count === 1) return t("fact.awardsOne", { top: f.top });
+        return f.top
+          ? t("fact.awards", { count: f.count, top: f.top })
+          : t("fact.awardsCount", { count: f.count });
+      case "nominations":
+        return t("fact.nominations", { count: f.count });
+      case "boxOffice":
+      case "budget":
+        return t(`fact.${f.t}`, { amount: money(f.amount, f.currency) });
+      case "runtime":
+        return t("fact.runtime", { minutes: f.minutes });
+      case "yearPeers":
+        return t("fact.yearPeers", { count: f.count, year: String(f.year) });
+      default:
+        return null;
+    }
+  };
+  const lines = facts.map(render).filter((x): x is string => Boolean(x));
+  if (!lines.length) return null;
+  return (
+    <section className="title-facts" aria-labelledby="title-facts-heading">
+      <h2 id="title-facts-heading" className="detail-map-heading">
+        {t("funFacts")}
+      </h2>
+      <ul className="title-facts-list">
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+      <p className="form-hint">{t("factsSource")}</p>
+    </section>
   );
 }
 
@@ -88,8 +164,15 @@ export default function TitleView({ title, locations }: Props) {
                 Wikidata {title.qid}
               </a>
             </p>
+            {title.posterUrl && title.posterCredit ? (
+              <p className="form-hint title-poster-credit">
+                {t("posterCredit", { credit: title.posterCredit })}
+              </p>
+            ) : null}
           </div>
         </div>
+
+        {title.facts?.length ? <FunFacts facts={title.facts} /> : null}
 
         {locations.length === 0 ? (
           <section className="list-empty title-empty" aria-live="polite">

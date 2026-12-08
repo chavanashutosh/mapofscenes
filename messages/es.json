@@ -258,6 +258,30 @@
     "addLocation": "Añadir una localización",
     "noLocationTitle": "Aún no hay localizaciones de rodaje",
     "noLocationBody": "Nadie ha marcado todavía dónde se rodó. ¿Conoces un lugar? Añádelo y se publicará tras la revisión.",
-    "locationsHeading": "Localizaciones de rodaje"
+    "locationsHeading": "Localizaciones de rodaje",
+    "funFacts": "Curiosidades",
+    "factsSource": "Según Wikidata y el catálogo de Map of Scenes.",
+    "posterCredit": "Póster: {credit}",
+    "fact": {
+      "locations": "Rodada en {count, plural, one {# localización} other {# localizaciones}} de {countries, plural, one {# país} other {# países}}",
+      "locationsOneCountry": "Rodada en {count, plural, one {# localización} other {# localizaciones}} – país: {country}",
+      "shared": "{place} también es localización de {example}",
+      "sharedMore": "{place} también es localización de {example} y de {others, plural, one {# título más} other {# títulos más}}",
+      "studio": "Parte se rodó en: {place}",
+      "director": "Dirección: {names}",
+      "cast": "Reparto: {names}",
+      "composer": "Música: {names}",
+      "basedOn": "Basada en: {names}",
+      "language": "Idioma original: {names}",
+      "country": "País de producción: {names}",
+      "awardsOne": "Premio: {top}",
+      "awards": "{count, plural, one {# premio} other {# premios}}, entre ellos: {top}",
+      "awardsCount": "Ganó {count, plural, one {# premio} other {# premios}}",
+      "nominations": "{count, plural, one {# nominación} other {# nominaciones}}",
+      "boxOffice": "Taquilla: {amount}",
+      "budget": "Presupuesto: {amount}",
+      "runtime": "Duración: {minutes, number} minutos",
+      "yearPeers": "Uno de los {count, plural, one {# título} other {# títulos}} de {year} en el catálogo"
+    }
   }
 }

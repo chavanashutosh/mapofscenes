@@ -258,6 +258,30 @@
     "addLocation": "Add a location",
     "noLocationTitle": "No filming location yet",
     "noLocationBody": "Nobody has pinned where this was shot. Know a spot? Add it and it goes live after review.",
-    "locationsHeading": "Filming locations"
+    "locationsHeading": "Filming locations",
+    "funFacts": "Fun facts",
+    "factsSource": "From Wikidata and the Map of Scenes catalogue.",
+    "posterCredit": "Poster: {credit}",
+    "fact": {
+      "locations": "Filmed at {count, plural, one {# location} other {# locations}} across {countries, plural, one {# country} other {# countries}}",
+      "locationsOneCountry": "Filmed at {count, plural, one {# location} other {# locations}} in {country}",
+      "shared": "{place} is also a filming location for {example}",
+      "sharedMore": "{place} is also a filming location for {example} and {others, plural, one {# other title} other {# other titles}}",
+      "studio": "Part of it was shot at {place}",
+      "director": "Directed by {names}",
+      "cast": "Starring {names}",
+      "composer": "Music by {names}",
+      "basedOn": "Based on {names}",
+      "language": "Original language: {names}",
+      "country": "Made in {names}",
+      "awardsOne": "Won the {top}",
+      "awards": "Won {count, plural, one {# award} other {# awards}}, including the {top}",
+      "awardsCount": "Won {count, plural, one {# award} other {# awards}}",
+      "nominations": "Nominated for {count, plural, one {# award} other {# awards}}",
+      "boxOffice": "Box office: {amount}",
+      "budget": "Budget: {amount}",
+      "runtime": "Runtime: {minutes, number} minutes",
+      "yearPeers": "One of {count, plural, one {# title} other {# titles}} from {year} in the catalogue"
+    }
   }
 }
