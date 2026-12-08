@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 
 const STEPS = [
   "search",
@@ -34,13 +34,27 @@ type Spotlight = {
   height: number;
 };
 
+function subscribeReducedMotion(callback: () => void) {
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   const t = useTranslations("Tour");
   const titleId = useId();
   const [step, setStep] = useState(0);
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null);
   const [cardPos, setCardPos] = useState({ top: 96, left: 16 });
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotion,
+    () => false,
+  );
 
   const stepId = STEPS[step];
   const total = STEPS.length;
@@ -70,21 +84,12 @@ export default function GuidedTour({ open, onClose, onStepChange }: Props) {
     if (top + cardH > vh - 16) {
       top = Math.max(16, next.top - cardH - 16);
     }
-    let left = Math.min(vw - cardW - 16, Math.max(16, next.left));
+    const left = Math.min(vw - cardW - 16, Math.max(16, next.left));
     setCardPos({ top, left });
   }, [stepId]);
 
   useEffect(() => {
-    setReduceMotion(
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    );
-  }, []);
-
-  useEffect(() => {
-    if (!open) {
-      setStep(0);
-      return;
-    }
+    if (!open) return;
     onStepChange?.(STEPS[step]);
     // Remeasure after sheet animations on mobile.
     const t1 = window.setTimeout(measure, 0);
@@ -111,6 +116,7 @@ export default function GuidedTour({ open, onClose, onStepChange }: Props) {
   if (!open) return null;
 
   const finish = () => {
+    setStep(0);
     onClose();
   };
 

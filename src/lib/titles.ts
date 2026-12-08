@@ -16,7 +16,14 @@ export type TitleFact =
   | { t: "nominations"; count: number }
   | { t: "boxOffice" | "budget"; amount: number; currency: string }
   | { t: "runtime"; minutes: number }
-  | { t: "yearPeers"; year: number; count: number };
+  | { t: "yearPeers"; year: number; count: number }
+  | { t: "pins"; count: number }
+  | { t: "filmedIn"; names: string[]; more?: number }
+  | { t: "standIn"; place: string; as: string }
+  | { t: "seriesSize"; seasons: number; episodes: number }
+  | { t: "run"; start: number; end: number }
+  | { t: "runSince"; start: number }
+  | { t: "creator" | "network" | "genre" | "production"; names: string[] };
 
 export type TitleEntry = {
   qid: string;

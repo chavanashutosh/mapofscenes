@@ -268,43 +268,38 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   useEffect(() => {
     if (!hydrated || !isMobile || geoRequested.current) return;
     geoRequested.current = true;
-    if (!navigator.geolocation) {
-      setGeoStatus("denied");
-      setToast(tChrome("toastUnavailable"));
-      return;
-    }
-    setGeoStatus("pending");
-    setToast(tChrome("toastFinding"));
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserOrigin(origin);
-        setGeoStatus("ready");
-        setToast(null);
-        setFlyBounds(null);
-        setFlyTo({
-          id: "near-me",
-          name: "Near me",
-          title: "Near me",
-          kind: "movie",
-          lat: origin.lat,
-          lng: origin.lng,
-          country: "",
-          summary: "",
-          imageUrl: "",
-          status: "published",
-        });
-      },
-      () => {
+    const start = window.setTimeout(() => {
+      if (!navigator.geolocation) {
         setGeoStatus("denied");
-        setUserOrigin(null);
-        setFeatureCollection({ type: "FeatureCollection", features: [] });
-        setMapPointCount(0);
-        setPointsStatus("ready");
-        setToast(tChrome("toastDenied"));
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60_000 },
-    );
+        setToast(tChrome("toastUnavailable"));
+        return;
+      }
+      setGeoStatus("pending");
+      setToast(tChrome("toastFinding"));
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setUserOrigin(origin);
+          setGeoStatus("ready");
+          setToast(null);
+          setFlyBounds(null);
+          setFlyTo({
+            id: "near-me", name: "Near me", title: "Near me", kind: "movie",
+            lat: origin.lat, lng: origin.lng, country: "", summary: "", imageUrl: "", status: "published",
+          });
+        },
+        () => {
+          setGeoStatus("denied");
+          setUserOrigin(null);
+          setFeatureCollection({ type: "FeatureCollection", features: [] });
+          setMapPointCount(0);
+          setPointsStatus("ready");
+          setToast(tChrome("toastDenied"));
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60_000 },
+      );
+    }, 0);
+    return () => window.clearTimeout(start);
   }, [hydrated, isMobile, tChrome]);
 
   const filterParams = useMemo(
@@ -323,10 +318,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   // Meta (countries, year bounds, kind counts) — filter-aware; radius-scoped on mobile.
   useEffect(() => {
     if (isMobile && (geoStatus === "pending" || geoStatus === "idle")) return;
-    if (isMobile && geoStatus === "denied") {
-      setMeta(EMPTY_META);
-      return;
-    }
+    if (isMobile && geoStatus === "denied") return;
     if (isMobile && geoStatus === "ready" && !userOrigin) return;
 
     const controller = new AbortController();
@@ -357,19 +349,13 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   useEffect(() => {
     if (isMobile) {
       if (geoStatus === "pending" || geoStatus === "idle") return;
-      if (geoStatus === "denied" || !userOrigin) {
-        setFeatureCollection({ type: "FeatureCollection", features: [] });
-        setMapPointCount(0);
-        setPointsStatus("ready");
-        return;
-      }
+      if (geoStatus === "denied" || !userOrigin) return;
     } else if (!mapView) {
       return;
     }
 
     const seq = ++fetchSeq.current;
     const controller = new AbortController();
-    setPointsStatus("loading");
     const params = new URLSearchParams(filterParams);
     if (isMobile && userOrigin) {
       appendRadiusParams(params, userOrigin);
@@ -381,6 +367,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       params.set("zoom", String(mapView.zoom));
     }
     const timer = window.setTimeout(() => {
+      setPointsStatus("loading");
       fetch(`/api/map/points?${params}`, { signal: controller.signal })
         .then((res) => {
           if (!res.ok) throw new Error(String(res.status));
@@ -411,12 +398,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     if (isMobile) {
       if (!listOpen) return;
       if (geoStatus === "pending" || geoStatus === "idle") return;
-      if (geoStatus === "denied") {
-        setGroupsTotal(0);
-        setFilmGroups([]);
-        setPlaceGroups([]);
-        return;
-      }
+      if (geoStatus === "denied") return;
     } else if (pointsStatus !== "ready") {
       return;
     }
@@ -462,13 +444,13 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   // Search suggestions for places/countries
   useEffect(() => {
     const q = deferredQuery.trim();
-    if (q.length < 1) {
-      setSearchPlaces([]);
-      setSearchCountries([]);
-      return;
-    }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
+      if (q.length < 1) {
+        setSearchPlaces([]);
+        setSearchCountries([]);
+        return;
+      }
       fetch(`/api/map/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
@@ -482,7 +464,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           );
         })
         .catch(() => {});
-    }, 180);
+    }, q.length < 1 ? 0 : 180);
     return () => {
       window.clearTimeout(timer);
       controller.abort();

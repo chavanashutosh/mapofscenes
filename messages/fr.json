@@ -285,7 +285,18 @@
       "boxOffice": "Box-office : {amount}",
       "budget": "Budget : {amount}",
       "runtime": "Durée : {minutes, number} minutes",
-      "yearPeers": "L’un des {count, plural, one {# titre} other {# titres}} de {year} au catalogue"
+      "yearPeers": "L’un des {count, plural, one {# titre} other {# titres}} de {year} au catalogue",
+      "pins": "{count, plural, one {# lieu de tournage} other {# lieux de tournage}} sur la carte",
+      "filmedIn": "Tourné dans ces pays : {names}",
+      "filmedInMore": "Tourné dans ces pays : {names} et {more, plural, one {# autre pays} other {# autres pays}}",
+      "standIn": "{place} a servi de décor pour {as}",
+      "seriesSize": "{seasons, plural, =0 {} one {# saison} other {# saisons}}{both, select, yes {, } other {}}{episodes, plural, =0 {} one {# épisode} other {# épisodes}}",
+      "run": "Diffusé de {start} à {end}",
+      "runSince": "Diffusé depuis {start}",
+      "creator": "Créé par {names}",
+      "network": "Diffusion originale : {names}",
+      "genre": "Genre : {names}",
+      "production": "Produit par {names}"
     }
   }
 }

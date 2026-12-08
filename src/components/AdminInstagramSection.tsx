@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 type Status = {
   configured: boolean;
   connected: boolean;
@@ -32,15 +32,18 @@ export default function AdminInstagramSection() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const loadStatus = useCallback(async () => {
-    const res = await fetch("/api/admin/instagram/status");
-    if (!res.ok) return;
-    setStatus((await res.json()) as Status);
-  }, []);
-
   useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
+    let cancelled = false;
+    fetch("/api/admin/instagram/status")
+      .then((res) => (res.ok ? (res.json() as Promise<Status>) : null))
+      .then((nextStatus) => {
+        if (!cancelled && nextStatus) setStatus(nextStatus);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +98,8 @@ export default function AdminInstagramSection() {
       )}
 
       <div className="admin-card-actions" style={{ marginBottom: "1rem" }}>
+        {/* This route starts an external OAuth redirect, so client-side navigation is intentional. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/api/admin/instagram/connect" className="solid-btn">
           {t("igConnect")}
         </a>

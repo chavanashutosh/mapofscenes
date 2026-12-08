@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { IconMoon, IconSun } from "@/components/Icons";
 import {
   applyResolvedTheme,
@@ -9,7 +9,6 @@ import {
   readThemePreference,
   resolveTheme,
   THEME_STORAGE_KEY,
-  type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/theme";
 
@@ -20,30 +19,32 @@ type Props = {
   icon?: boolean;
 };
 
+const THEME_CHANGE_EVENT = "mapofscenes-theme-change";
+
+function subscribeThemePreference(callback: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: light)");
+  media.addEventListener("change", callback);
+  window.addEventListener("storage", callback);
+  window.addEventListener(THEME_CHANGE_EVENT, callback);
+  return () => {
+    media.removeEventListener("change", callback);
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(THEME_CHANGE_EVENT, callback);
+  };
+}
+
 export default function ThemeToggle({ compact = false, icon = false }: Props) {
   const t = useTranslations("Chrome");
-  const [preference, setPreference] = useState<ThemePreference>("light");
-  const [resolved, setResolved] = useState<ResolvedTheme>("light");
+  const preference = useSyncExternalStore(
+    subscribeThemePreference,
+    readThemePreference,
+    () => "light" as ThemePreference,
+  );
+  const resolved = resolveTheme(preference);
 
   useEffect(() => {
-    const initial = readThemePreference();
-    setPreference(initial);
-    const nextResolved = resolveTheme(initial);
-    setResolved(nextResolved);
-    applyResolvedTheme(nextResolved);
-
-    const media = window.matchMedia("(prefers-color-scheme: light)");
-    const onChange = () => {
-      const current = readThemePreference();
-      if (current === "system") {
-        const sys = resolveTheme("system");
-        setResolved(sys);
-        applyResolvedTheme(sys);
-      }
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
+    applyResolvedTheme(resolved);
+  }, [resolved]);
 
   const label =
     preference === "light"
@@ -54,15 +55,12 @@ export default function ThemeToggle({ compact = false, icon = false }: Props) {
 
   const onClick = () => {
     const next = cycleThemePreference(preference);
-    setPreference(next);
-    const nextResolved = resolveTheme(next);
-    setResolved(nextResolved);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       /* ignore */
     }
-    applyResolvedTheme(nextResolved);
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   };
 
   const aria = `${t("theme")}: ${label}`;

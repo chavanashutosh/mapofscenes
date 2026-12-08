@@ -10,5 +10,6 @@ node_modules
 .hallmark
 .vercel
 tsconfig.tsbuildinfo
+data/*.backup*.json
 agent-transcripts
 terminals

@@ -285,7 +285,18 @@
       "boxOffice": "Tržby: {amount}",
       "budget": "Rozpočet: {amount}",
       "runtime": "Dĺžka: {minutes, number} minút",
-      "yearPeers": "Jeden z {count, plural, one {# titulu} few {# titulov} other {# titulov}} z roku {year} v katalógu"
+      "yearPeers": "Jeden z {count, plural, one {# titulu} few {# titulov} other {# titulov}} z roku {year} v katalógu",
+      "pins": "Na mape: {count, plural, one {# miesto nakrúcania} few {# miesta nakrúcania} other {# miest nakrúcania}}",
+      "filmedIn": "Nakrúcané v krajinách: {names}",
+      "filmedInMore": "Nakrúcané v krajinách: {names} a {more, plural, one {# ďalšia} few {# ďalšie} other {# ďalších}}",
+      "standIn": "{place} poslúžilo ako {as}",
+      "seriesSize": "{seasons, plural, =0 {} one {# séria} few {# série} other {# sérií}}{both, select, yes {, } other {}}{episodes, plural, =0 {} one {# diel} few {# diely} other {# dielov}}",
+      "run": "Vysielané {start}–{end}",
+      "runSince": "Vysielané od {start}",
+      "creator": "Tvorca: {names}",
+      "network": "Pôvodné vysielanie: {names}",
+      "genre": "Žáner: {names}",
+      "production": "Produkcia: {names}"
     }
   }
 }

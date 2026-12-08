@@ -45,6 +45,10 @@ function FunFacts({ facts }: { facts: TitleFact[] }) {
       return names.join(", ");
     }
   };
+  // Plain comma list (no "and"), so "Filmed in A, B, C and 2 other countries" has a single "and".
+  // Plain comma-separated list, never "and", so "Filmed in A, B, C and 2 other countries"
+  // has a single "and" (the one in the filmedInMore template) in all 6 locales.
+  const listPlain = (names: string[]) => names.join(", ");
   const money = (amount: number, currency: string) => {
     try {
       return new Intl.NumberFormat(locale, {
@@ -69,6 +73,28 @@ function FunFacts({ facts }: { facts: TitleFact[] }) {
           : t("fact.shared", { place: f.place, example: f.example });
       case "studio":
         return t("fact.studio", { place: f.place });
+      case "pins":
+        return t("fact.pins", { count: f.count });
+      case "filmedIn":
+        return f.more
+          ? t("fact.filmedInMore", { names: listPlain(f.names), more: f.more })
+          : t("fact.filmedIn", { names: list(f.names) });
+      case "standIn":
+        return t("fact.standIn", { place: f.place, as: f.as });
+      case "seriesSize":
+        return t("fact.seriesSize", {
+          seasons: f.seasons || 0,
+          episodes: f.episodes || 0,
+          both: f.seasons && f.episodes ? "yes" : "no",
+        });
+      case "run":
+        return t("fact.run", { start: String(f.start), end: String(f.end) });
+      case "runSince":
+        return t("fact.runSince", { start: String(f.start) });
+      case "creator":
+      case "network":
+      case "genre":
+      case "production":
       case "director":
       case "cast":
       case "composer":
