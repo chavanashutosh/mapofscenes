@@ -42,7 +42,9 @@ import type { MediaFilter } from "@/lib/media";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
 const MOBILE_RADIUS_KM = 50;
-const MOBILE_NEAR_ZOOM = 10.5;
+/** Above CLUSTER_ZOOM_THRESHOLD (11) so selection/near-me stay in points mode. */
+const MOBILE_NEAR_ZOOM = 12;
+const MOBILE_POINTS_ZOOM = 12;
 const TOUR_SEEN_KEY = "mapofscenes-tour-seen";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -241,13 +243,16 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     return () => window.clearTimeout(id);
   }, []);
 
-  // Warm the MapLibre style cache before the map chunk mounts.
+  // Warm the MapLibre style cache before the map chunk mounts (light is default).
   useEffect(() => {
     const theme =
-      document.documentElement.getAttribute("data-theme") === "light"
-        ? "light"
-        : "dark";
-    void import("@/lib/map-style").then((m) => m.loadCinematicStyle(theme));
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light";
+    void import("@/lib/map-style").then((m) => {
+      void m.loadCinematicStyle(theme);
+      if (theme !== "light") void m.loadCinematicStyle("light");
+    });
   }, []);
 
   const closeTour = useCallback(() => {
@@ -348,12 +353,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     return () => controller.abort();
   }, [filterParams, isMobile, geoStatus, userOrigin]);
 
-  // Mobile clustering zoom only (radius is GPS-anchored — pan does not refetch).
-  const mobileFetchZoom = isMobile
-    ? Math.round(mapView?.zoom ?? MOBILE_NEAR_ZOOM)
-    : null;
-
-  // Map pins: mobile = GPS 50 km radius; desktop = viewport bbox.
+  // Map pins: mobile = GPS 50 km radius (always points); desktop = viewport bbox.
   useEffect(() => {
     if (isMobile) {
       if (geoStatus === "pending" || geoStatus === "idle") return;
@@ -373,7 +373,8 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     const params = new URLSearchParams(filterParams);
     if (isMobile && userOrigin) {
       appendRadiusParams(params, userOrigin);
-      params.set("zoom", String(mobileFetchZoom ?? MOBILE_NEAR_ZOOM));
+      // Points-safe zoom — server also skips clusters when radius is set.
+      params.set("zoom", String(MOBILE_POINTS_ZOOM));
     } else if (mapView) {
       const { west, south, east, north } = mapView.bounds;
       params.set("bbox", `${west},${south},${east},${north}`);
@@ -403,7 +404,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [mapView, mobileFetchZoom, filterParams, isMobile, geoStatus, userOrigin]);
+  }, [mapView, filterParams, isMobile, geoStatus, userOrigin]);
 
   // Sidebar list — deferred on mobile until sheet opens; after pins on desktop.
   useEffect(() => {
@@ -811,8 +812,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     setSelectedPlaceKey(null);
   }, []);
 
-  const flyZoom =
-    selectedPlaceKey ? 10.5 : flyTo?.id === "near-me" ? MOBILE_NEAR_ZOOM : 9.5;
+  const flyZoom = MOBILE_NEAR_ZOOM;
   const locationTotal = kindFilter === "all" ? kindCounts.all : kindCounts[kindFilter];
   const mapInitialView = useMemo(() => {
     if (!isMobile || !userOrigin) return undefined;

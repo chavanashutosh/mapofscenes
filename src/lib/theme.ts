@@ -5,14 +5,14 @@ export const THEME_STORAGE_KEY = "mapofscenes-theme";
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   if (preference === "light" || preference === "dark") return preference;
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: light)").matches
     ? "light"
     : "dark";
 }
 
 export function readThemePreference(): ThemePreference {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "light";
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === "light" || stored === "dark" || stored === "system") {
@@ -21,7 +21,7 @@ export function readThemePreference(): ThemePreference {
   } catch {
     /* ignore */
   }
-  return "system";
+  return "light";
 }
 
 export function applyResolvedTheme(theme: ResolvedTheme) {

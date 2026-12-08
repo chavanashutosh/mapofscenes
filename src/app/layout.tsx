@@ -24,7 +24,7 @@ const mono = Geist_Mono({
   display: "swap",
 });
 
-const THEME_BOOT_SCRIPT = `(function(){try{var k='mapofscenes-theme';var s=localStorage.getItem(k);var m=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';var t=s==='light'||s==='dark'?s:m;document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
+const THEME_BOOT_SCRIPT = `(function(){try{var k='mapofscenes-theme';var s=localStorage.getItem(k);var t=s==='light'||s==='dark'?s:s==='system'?(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute('data-theme','light');document.documentElement.style.colorScheme='light';}})();`;
 
 type Props = {
   children: ReactNode;

@@ -18,6 +18,46 @@ export const MAP_COLORS = {
   clusterFill: "#10131a",
 } as const;
 
+export type MapPinColors = {
+  movie: string;
+  series: string;
+  mixed: string;
+  selected: string;
+  ink: string;
+  clusterFill: string;
+  label: string;
+  labelHalo: string;
+  clusterCount: string;
+};
+
+/** Pin/cluster paints tuned per basemap so markers stay readable. */
+export function mapPinColors(theme: ResolvedTheme = "light"): MapPinColors {
+  if (theme === "light") {
+    return {
+      movie: "#c47a12",
+      series: "#1a8f96",
+      mixed: "#8a7350",
+      selected: "#1a1c22",
+      ink: "#ffffff",
+      clusterFill: "#fff8ef",
+      label: "#2a2e36",
+      labelHalo: "rgba(255, 255, 255, 0.92)",
+      clusterCount: "#1a1c22",
+    };
+  }
+  return {
+    movie: MAP_COLORS.movie,
+    series: MAP_COLORS.series,
+    mixed: MAP_COLORS.mixed,
+    selected: MAP_COLORS.selected,
+    ink: MAP_COLORS.ink,
+    clusterFill: MAP_COLORS.clusterFill,
+    label: "#d8d2c8",
+    labelHalo: "rgba(7, 8, 11, 0.92)",
+    clusterCount: "#f4efe6",
+  };
+}
+
 type PaintOverrides = Record<string, Record<string, unknown>>;
 
 const LABEL_DARK = { "text-color": "#7d838e", "text-halo-color": "rgba(6, 7, 10, 0.9)" };
@@ -94,7 +134,7 @@ function gradeStyle(
  * the result so every map on the site shares the same look.
  */
 export function loadCinematicStyle(
-  theme: ResolvedTheme = "dark",
+  theme: ResolvedTheme = "light",
 ): Promise<StyleSpecification | string> {
   const cached = stylePromises.get(theme);
   if (cached) return cached;

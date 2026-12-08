@@ -69,6 +69,8 @@ const dataDir = path.join(process.cwd(), "data");
 const submissionsPath = path.join(dataDir, "submissions.json");
 
 const POINT_CAP = 4000;
+/** Smaller GeoJSON for GPS-radius mobile fetches — denser cities paint sooner. */
+const RADIUS_POINT_CAP = 1500;
 const CLUSTER_ZOOM_THRESHOLD = 11;
 
 async function readJson<T>(filePath: string, fallback: T): Promise<T> {
@@ -375,8 +377,10 @@ export async function queryMapFeatures(opts: {
   const filterWhere = whereLocations({ ...opts.filters, status: "published" });
   const space = spatialWhere(opts);
   const where = space ? and(filterWhere, space) : filterWhere;
+  // GPS-radius queries stay in points mode — 50 km is small; avoids zoom/cluster trap.
+  const useClusters = !opts.radius && opts.zoom < CLUSTER_ZOOM_THRESHOLD;
 
-  if (opts.zoom < CLUSTER_ZOOM_THRESHOLD) {
+  if (useClusters) {
     const cell = gridSizeForZoom(opts.zoom);
     const rows = await db.execute<{
       lat: number;
@@ -424,6 +428,7 @@ export async function queryMapFeatures(opts: {
     };
   }
 
+  const pointCap = opts.radius ? RADIUS_POINT_CAP : POINT_CAP;
   const rows = await db
     .select({
       id: locations.id,
@@ -437,10 +442,10 @@ export async function queryMapFeatures(opts: {
     })
     .from(locations)
     .where(where)
-    .limit(POINT_CAP + 1);
+    .limit(pointCap + 1);
 
-  const capped = rows.length > POINT_CAP;
-  const slice = rows.slice(0, POINT_CAP);
+  const capped = rows.length > pointCap;
+  const slice = rows.slice(0, pointCap);
   const features: MapPointFeature[] = slice.map((r) => ({
     type: "Feature",
     properties: {

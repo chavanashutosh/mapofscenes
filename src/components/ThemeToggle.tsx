@@ -22,8 +22,8 @@ type Props = {
 
 export default function ThemeToggle({ compact = false, icon = false }: Props) {
   const t = useTranslations("Chrome");
-  const [preference, setPreference] = useState<ThemePreference>("system");
-  const [resolved, setResolved] = useState<ResolvedTheme>("dark");
+  const [preference, setPreference] = useState<ThemePreference>("light");
+  const [resolved, setResolved] = useState<ResolvedTheme>("light");
 
   useEffect(() => {
     const initial = readThemePreference();

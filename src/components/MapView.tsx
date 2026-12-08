@@ -10,15 +10,37 @@ import maplibregl, {
   type MapMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { loadCinematicStyle, MAP_COLORS } from "@/lib/map-style";
+import {
+  loadCinematicStyle,
+  mapPinColors,
+  type MapPinColors,
+} from "@/lib/map-style";
 import { resolveTheme, type ResolvedTheme } from "@/lib/theme";
 import type { FilmLocation } from "@/lib/types";
 
 function readDocumentTheme(): ResolvedTheme {
-  if (typeof document === "undefined") return "dark";
+  if (typeof document === "undefined") return "light";
   const attr = document.documentElement.getAttribute("data-theme");
   if (attr === "light" || attr === "dark") return attr;
-  return resolveTheme("system");
+  return resolveTheme("light");
+}
+
+function kindColorExpr(colors: MapPinColors): ExpressionSpecification {
+  return ["match", ["get", "kind"], "series", colors.series, colors.movie];
+}
+
+function clusterColorExpr(colors: MapPinColors): ExpressionSpecification {
+  return [
+    "interpolate",
+    ["linear"],
+    ["/", ["get", "movies"], ["get", "point_count"]],
+    0,
+    colors.series,
+    0.5,
+    colors.mixed,
+    1,
+    colors.movie,
+  ];
 }
 
 type Bounds = {
@@ -78,27 +100,6 @@ const POINT_HIT_RADIUS = 18;
 const SELECTED_HIT_RADIUS = 22;
 
 const ZERO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-
-const KIND_COLOR: ExpressionSpecification = [
-  "match",
-  ["get", "kind"],
-  "series",
-  MAP_COLORS.series,
-  MAP_COLORS.movie,
-];
-
-/** Colour a cluster by its film/series mix: teal → champagne → amber. */
-const CLUSTER_COLOR: ExpressionSpecification = [
-  "interpolate",
-  ["linear"],
-  ["/", ["get", "movies"], ["get", "point_count"]],
-  0,
-  MAP_COLORS.series,
-  0.5,
-  MAP_COLORS.mixed,
-  1,
-  MAP_COLORS.movie,
-];
 
 function toFeatures(locations: FilmLocation[]) {
   return {
@@ -274,6 +275,9 @@ export default function MapView({
         ];
 
         const lite = liteVisualsRef.current;
+        const colors = mapPinColors(theme);
+        const kindColor = kindColorExpr(colors);
+        const clusterColor = clusterColorExpr(colors);
 
         if (!lite) {
           map.addLayer({
@@ -282,7 +286,7 @@ export default function MapView({
             source: SOURCE_ID,
             filter: ["has", "point_count"],
             paint: {
-              "circle-color": CLUSTER_COLOR,
+              "circle-color": clusterColor,
               "circle-radius": ["+", clusterRadius, 10],
               "circle-blur": 0.85,
               "circle-opacity": 0.28,
@@ -295,11 +299,11 @@ export default function MapView({
           source: SOURCE_ID,
           filter: ["has", "point_count"],
           paint: {
-            "circle-color": MAP_COLORS.clusterFill,
+            "circle-color": colors.clusterFill,
             "circle-opacity": 0.92,
             "circle-radius": clusterRadius,
             "circle-stroke-width": 1.75,
-            "circle-stroke-color": CLUSTER_COLOR,
+            "circle-stroke-color": clusterColor,
           },
         });
         map.addLayer({
@@ -313,7 +317,7 @@ export default function MapView({
             "text-font": ["Noto Sans Bold"],
             "text-allow-overlap": true,
           },
-          paint: { "text-color": "#f4efe6" },
+          paint: { "text-color": colors.clusterCount },
         });
         // Transparent hit target above cluster visuals for reliable taps.
         map.addLayer({
@@ -335,7 +339,7 @@ export default function MapView({
             source: SOURCE_ID,
             filter: ["!", ["has", "point_count"]],
             paint: {
-              "circle-color": KIND_COLOR,
+              "circle-color": kindColor,
               "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 16],
               "circle-blur": 1,
               "circle-opacity": [
@@ -353,7 +357,7 @@ export default function MapView({
           source: SOURCE_ID,
           filter: ["!", ["has", "point_count"]],
           paint: {
-            "circle-color": KIND_COLOR,
+            "circle-color": kindColor,
             "circle-radius": [
               "case",
               ["boolean", ["feature-state", "hover"], false],
@@ -364,8 +368,8 @@ export default function MapView({
             "circle-stroke-color": [
               "case",
               ["boolean", ["feature-state", "hover"], false],
-              MAP_COLORS.selected,
-              MAP_COLORS.ink,
+              colors.selected,
+              colors.ink,
             ],
           },
         });
@@ -385,8 +389,8 @@ export default function MapView({
             "text-optional": true,
           },
           paint: {
-            "text-color": "#d8d2c8",
-            "text-halo-color": "rgba(7, 8, 11, 0.92)",
+            "text-color": colors.label,
+            "text-halo-color": colors.labelHalo,
             "text-halo-width": 1.4,
           },
         });
@@ -409,7 +413,7 @@ export default function MapView({
           type: "circle",
           source: SELECTED_SOURCE_ID,
           paint: {
-            "circle-color": KIND_COLOR,
+            "circle-color": kindColor,
             "circle-radius": 14,
             "circle-opacity": selectedRef.current.length ? 0.25 : 0,
             "circle-blur": 0.4,
@@ -423,7 +427,7 @@ export default function MapView({
             "circle-color": "rgba(0,0,0,0)",
             "circle-radius": 12,
             "circle-stroke-width": 2,
-            "circle-stroke-color": MAP_COLORS.selected,
+            "circle-stroke-color": colors.selected,
           },
         });
         map.addLayer({
@@ -431,10 +435,10 @@ export default function MapView({
           type: "circle",
           source: SELECTED_SOURCE_ID,
           paint: {
-            "circle-color": KIND_COLOR,
+            "circle-color": kindColor,
             "circle-radius": 6.5,
             "circle-stroke-width": 1.5,
-            "circle-stroke-color": MAP_COLORS.ink,
+            "circle-stroke-color": colors.ink,
           },
         });
         map.addLayer({
@@ -707,7 +711,7 @@ export default function MapView({
     if (!map || !flyToLocation || status !== "ready") return;
     const target = {
       center: [flyToLocation.lng, flyToLocation.lat] as [number, number],
-      zoom: Math.max(map.getZoom(), flyZoom),
+      zoom: flyZoom,
       padding: insetsRef.current,
     };
     if (prefersReducedMotion()) map.jumpTo(target);
@@ -730,7 +734,7 @@ export default function MapView({
           bottom: pad.bottom + 56,
           left: pad.left + 56,
         },
-        maxZoom: 9,
+        maxZoom: 12,
         duration: prefersReducedMotion() ? 0 : 1100,
         essential: true,
       },
