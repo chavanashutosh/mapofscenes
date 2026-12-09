@@ -321,15 +321,6 @@ kbd {
 .reel-logo {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-}
-.reel-logo-mark {
-  flex: none;
-  filter: drop-shadow(0 4px 14px rgba(242, 165, 65, 0.35));
-  transition: transform 400ms var(--ease-spring);
-}
-.reel-logo-link:hover .reel-logo-mark {
-  transform: rotate(-60deg);
 }
 .reel-logo-text {
   display: flex;
@@ -2228,10 +2219,6 @@ html[data-theme="light"] .panel-hero {
   }
   .reel-logo-tag {
     display: none;
-  }
-  .reel-logo-mark {
-    width: 28px;
-    height: 28px;
   }
   .chrome-actions .ghost-btn,
   .chrome-actions .solid-btn {
