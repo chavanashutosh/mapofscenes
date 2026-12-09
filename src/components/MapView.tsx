@@ -292,6 +292,13 @@ export default function MapView({
 
       const applyLayers = () => {
         if (map.getSource(SOURCE_ID)) {
+          const serverData = featureCollectionRef.current;
+          (map.getSource(SOURCE_ID) as GeoJSONSource).setData(
+            serverData ?? toFeatures(locationsRef.current),
+          );
+          (map.getSource(SELECTED_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+            toFeatures(selectedRef.current),
+          );
           paintPins();
           return;
         }
@@ -705,10 +712,33 @@ export default function MapView({
         theme = next;
         void loadCinematicStyle(next).then((style) => {
           if (cancelled || mapRef.current !== map) return;
-          map.setStyle(style);
-          map.once("style.load", () => {
+          // Clone so MapLibre cannot write our pin layers back into the cached style.
+          const nextStyle =
+            typeof style === "string" ? style : (JSON.parse(JSON.stringify(style)) as typeof style);
+          const restorePins = () => {
+            if (cancelled || mapRef.current !== map) return;
+            for (const id of [
+              CLUSTER_GLOW_LAYER,
+              CLUSTER_LAYER,
+              CLUSTER_COUNT_LAYER,
+              CLUSTER_HIT_LAYER,
+              POINT_GLOW_LAYER,
+              POINT_LAYER,
+              POINT_LABEL_LAYER,
+              POINT_HIT_LAYER,
+              SELECTED_PULSE_LAYER,
+              SELECTED_RING_LAYER,
+              SELECTED_DOT_LAYER,
+              SELECTED_HIT_LAYER,
+            ]) {
+              if (map.getLayer(id)) map.removeLayer(id);
+            }
+            if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
+            if (map.getSource(SELECTED_SOURCE_ID)) map.removeSource(SELECTED_SOURCE_ID);
             applyLayers();
-          });
+          };
+          map.setStyle(nextStyle);
+          map.once("style.load", restorePins);
         });
       });
       themeObserver.observe(document.documentElement, {
