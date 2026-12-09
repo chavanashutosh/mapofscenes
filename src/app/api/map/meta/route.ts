@@ -15,10 +15,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const filters = parseMapFilters(url.searchParams);
   const radius = parseGeoRadius(url.searchParams);
-  const lite = url.searchParams.get("lite") === "1" || Boolean(radius);
+  const full = url.searchParams.get("full") === "1";
+  const lite = !full && (url.searchParams.get("lite") === "1" || Boolean(radius));
   const meta = await getMapMeta(filters, {
     radius,
-    countryLimit: lite ? 40 : 500,
+    countryLimit: full ? 500 : lite ? 40 : 500,
+    skipHistogram: lite && !full,
   });
   return Response.json(meta, {
     headers: {

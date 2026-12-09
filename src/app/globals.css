@@ -1542,6 +1542,16 @@ kbd {
   padding: 6px 8px;
 }
 
+.list-loading {
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 13.5px;
+}
+.list-loading p {
+  margin: 0;
+}
+
 .list-empty {
   padding: 40px 20px;
   text-align: center;

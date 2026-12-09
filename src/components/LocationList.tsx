@@ -33,6 +33,9 @@ import {
 } from "@/lib/media";
 import type { FilmLocation, LocationKind } from "@/lib/types";
 
+type ListStatus = "idle" | "loading" | "ready" | "error";
+type ListIdleReason = "zoom" | null;
+
 const VIEW_ICONS: Record<ViewMode, ReactNode> = {
   list: <IconList size={16} />,
   tiles: <IconGrid size={16} />,
@@ -62,6 +65,9 @@ type Props = {
   totalPages: number;
   groupsTotal: number;
   locationTotal: number;
+  inViewScoped?: boolean;
+  listStatus: ListStatus;
+  listIdleReason?: ListIdleReason;
   showing: string;
   onBrowseModeChange: (value: BrowseMode) => void;
   onKindChange: (value: "all" | LocationKind) => void;
@@ -77,6 +83,7 @@ type Props = {
   onSelectFilm: (group: FilmGroup) => void;
   onSelectPlace: (group: PlaceGroup) => void;
   onSelectLocation: (location: FilmLocation) => void;
+  onRefineOpen?: () => void;
 };
 
 function Thumb({
@@ -142,6 +149,9 @@ export default function LocationList({
   totalPages,
   groupsTotal,
   locationTotal,
+  inViewScoped = false,
+  listStatus,
+  listIdleReason = null,
   showing,
   onBrowseModeChange,
   onKindChange,
@@ -157,6 +167,7 @@ export default function LocationList({
   onSelectFilm,
   onSelectPlace,
   onSelectLocation,
+  onRefineOpen,
 }: Props) {
   const t = useTranslations("List");
   const [refineOpen, setRefineOpen] = useState(false);
@@ -178,6 +189,15 @@ export default function LocationList({
     });
 
   const refineCount = (yearActive ? 1 : 0) + (countryFilter !== "all" ? 1 : 0) + (mediaFilter !== "all" ? 1 : 0);
+  const filtersActive = activeChips.length > 0;
+
+  const openRefine = () => {
+    setRefineOpen((open) => {
+      const next = !open;
+      if (next) onRefineOpen?.();
+      return next;
+    });
+  };
 
   const KIND_BUTTONS = [
     { value: "all" as const, labelKey: "all", icon: null },
@@ -189,7 +209,9 @@ export default function LocationList({
     <div className="location-list">
       <div className="list-head">
         <p className="list-total" aria-live="polite">
-          {t("locationsCount", { count: locationTotal })}
+          {inViewScoped
+            ? t("locationsInView", { count: locationTotal })
+            : t("locationsCount", { count: locationTotal })}
           <span className="list-total-sep" aria-hidden>
             ·
           </span>
@@ -233,7 +255,7 @@ export default function LocationList({
             className={`refine-toggle ${refineOpen ? "is-open" : ""}`}
             aria-expanded={refineOpen}
             aria-controls="refine-panel"
-            onClick={() => setRefineOpen((open) => !open)}
+            onClick={openRefine}
           >
             <IconSliders size={16} />
             <span>{t("refine")}</span>
@@ -444,16 +466,37 @@ export default function LocationList({
             })}
         </ul>
 
-        {groupsTotal === 0 && (
+        {listStatus === "loading" && (
+          <div className="list-loading" role="status">
+            <p>{t("loadingList")}</p>
+          </div>
+        )}
+
+        {listStatus === "error" && (
+          <div className="list-empty">
+            <p className="list-empty-title">{t("loadError")}</p>
+          </div>
+        )}
+
+        {listStatus === "idle" && listIdleReason === "zoom" && (
+          <div className="list-empty">
+            <p className="list-empty-title">{t("zoomToBrowseTitle")}</p>
+            <p>{t("zoomToBrowseBody")}</p>
+          </div>
+        )}
+
+        {listStatus === "ready" && groupsTotal === 0 && listIdleReason !== "zoom" && (
           <div className="list-empty">
             <span className="list-empty-art" aria-hidden>
               <IconFilm size={28} />
             </span>
             <p className="list-empty-title">{t("emptyTitle")}</p>
             <p>{t("emptyBody")}</p>
-            <button type="button" className="ghost-btn" onClick={onClearFilters}>
-              {t("clearFilters")}
-            </button>
+            {filtersActive && (
+              <button type="button" className="ghost-btn" onClick={onClearFilters}>
+                {t("clearFilters")}
+              </button>
+            )}
           </div>
         )}
       </div>

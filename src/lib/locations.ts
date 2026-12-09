@@ -14,6 +14,7 @@ import {
   min,
   sql,
 } from "drizzle-orm";
+import { getCached } from "./cache";
 import { distanceMeters, normalizeTitle } from "./duplicates";
 import { getDb } from "./db/client";
 import {
@@ -373,6 +374,22 @@ export async function queryMapFeatures(opts: {
   zoom: number;
   filters: LocationQueryFilters;
 }): Promise<MapFeaturesResponse> {
+  const cacheKey = JSON.stringify({
+    kind: "points",
+    bbox: opts.bbox ?? null,
+    radius: opts.radius ?? null,
+    zoom: opts.zoom,
+    filters: opts.filters,
+  });
+  return getCached(cacheKey, 30_000, () => queryMapFeaturesInner(opts));
+}
+
+async function queryMapFeaturesInner(opts: {
+  bbox?: BBox;
+  radius?: GeoRadius | null;
+  zoom: number;
+  filters: LocationQueryFilters;
+}): Promise<MapFeaturesResponse> {
   const db = getDb();
   const filterWhere = whereLocations({ ...opts.filters, status: "published" });
   const space = spatialWhere(opts);
@@ -474,7 +491,29 @@ export async function queryMapFeatures(opts: {
 
 export async function getMapMeta(
   filters: LocationQueryFilters = {},
-  opts: { radius?: GeoRadius | null; countryLimit?: number } = {},
+  opts: {
+    radius?: GeoRadius | null;
+    countryLimit?: number;
+    skipHistogram?: boolean;
+  } = {},
+) {
+  const cacheKey = JSON.stringify({
+    kind: "meta",
+    filters,
+    radius: opts.radius ?? null,
+    countryLimit: opts.countryLimit ?? 500,
+    skipHistogram: opts.skipHistogram ?? false,
+  });
+  return getCached(cacheKey, 60_000, () => getMapMetaInner(filters, opts));
+}
+
+async function getMapMetaInner(
+  filters: LocationQueryFilters,
+  opts: {
+    radius?: GeoRadius | null;
+    countryLimit?: number;
+    skipHistogram?: boolean;
+  },
 ) {
   const db = getDb();
   const space = spatialWhere({ radius: opts.radius });
@@ -488,6 +527,7 @@ export async function getMapMeta(
   });
   const yearHistWhere = space ? and(yearFilter, space) : yearFilter;
   const countryLimit = Math.min(Math.max(opts.countryLimit ?? 500, 20), 500);
+  const skipHistogram = opts.skipHistogram === true;
 
   const [totalsRows, countryRows, decadeRows] = await Promise.all([
     db
@@ -509,7 +549,9 @@ export async function getMapMeta(
       .groupBy(locations.country)
       .orderBy(desc(count()))
       .limit(countryLimit),
-    db.execute<{ decade: number; count: number }>(sql`
+    skipHistogram
+      ? Promise.resolve([] as { decade: number; count: number }[])
+      : db.execute<{ decade: number; count: number }>(sql`
       SELECT (FLOOR(${locations.year} / 10) * 10)::int AS decade, COUNT(*)::int AS count
       FROM ${locations}
       WHERE ${yearHistWhere} AND ${locations.year} IS NOT NULL
@@ -557,6 +599,7 @@ function listCacheKey(
   browse: string,
   filters: LocationQueryFilters,
   radius?: GeoRadius | null,
+  bbox?: BBox,
 ): string {
   return JSON.stringify({
     browse,
@@ -569,6 +612,7 @@ function listCacheKey(
     lat: radius?.lat ?? null,
     lng: radius?.lng ?? null,
     radiusKm: radius?.radiusKm ?? null,
+    bbox: bbox ?? null,
   });
 }
 
@@ -590,6 +634,7 @@ export async function queryListGroups(opts: {
   pageSize: number;
   filters: LocationQueryFilters;
   radius?: GeoRadius | null;
+  bbox?: BBox;
 }): Promise<{
   total: number;
   page: number;
@@ -601,9 +646,9 @@ export async function queryListGroups(opts: {
   const pageSize = Math.min(Math.max(opts.pageSize, 1), 50);
   const offset = (page - 1) * pageSize;
   const filterWhere = whereLocations({ ...opts.filters, status: "published" });
-  const space = spatialWhere({ radius: opts.radius });
+  const space = spatialWhere({ bbox: opts.bbox, radius: opts.radius });
   const where = space ? and(filterWhere, space) : filterWhere;
-  const cacheKey = listCacheKey(opts.browse, opts.filters, opts.radius);
+  const cacheKey = listCacheKey(opts.browse, opts.filters, opts.radius, opts.bbox);
 
   if (opts.browse === "films") {
     let orderSql;
