@@ -407,11 +407,16 @@ export default function MapView({
           filter: ["!", ["has", "point_count"]],
           paint: {
             "circle-color": kindColor,
+            // One zoom interpolation only — a case of two interpolations is rejected
+            // and the layer is never added.
             "circle-radius": [
-              "case",
-              ["boolean", ["feature-state", "hover"], false],
-              ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 13],
-              ["interpolate", ["linear"], ["zoom"], 3, 7, 14, 11],
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              ["case", ["boolean", ["feature-state", "hover"], false], 9, 7],
+              14,
+              ["case", ["boolean", ["feature-state", "hover"], false], 13, 11],
             ],
             "circle-stroke-width": colors.pointStrokeWidth,
             "circle-stroke-color": [
