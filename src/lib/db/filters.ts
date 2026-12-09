@@ -37,8 +37,13 @@ export function parseBBox(raw: string | null): BBox | null {
 
 /** GPS-anchored radius from `lat` / `lng` / `radiusKm` query params. */
 export function parseGeoRadius(searchParams: URLSearchParams): GeoRadius | null {
-  const lat = Number(searchParams.get("lat"));
-  const lng = Number(searchParams.get("lng"));
+  // Number(null) === 0: without this guard a request with no lat/lng became a 50 km
+  // radius around (0,0) and the map/list/meta APIs returned nothing.
+  const latRaw = searchParams.get("lat");
+  const lngRaw = searchParams.get("lng");
+  if (!latRaw?.trim() || !lngRaw?.trim()) return null;
+  const lat = Number(latRaw);
+  const lng = Number(lngRaw);
   const radiusKm = Number(searchParams.get("radiusKm") ?? "50");
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;

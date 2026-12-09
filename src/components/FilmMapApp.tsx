@@ -794,7 +794,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     setSelectedPlaceKey(null);
   }, []);
 
-  const flyZoom = MOBILE_NEAR_ZOOM;
+  const flyZoom = isMobile ? MOBILE_NEAR_ZOOM : 9.5;
   const locationTotal = kindFilter === "all" ? kindCounts.all : kindCounts[kindFilter];
   const mapInitialView = useMemo(() => {
     if (!isMobile || !userOrigin) return undefined;
