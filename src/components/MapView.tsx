@@ -706,12 +706,22 @@ export default function MapView({
       const resizeObserver = new ResizeObserver(() => map.resize());
       resizeObserver.observe(container);
 
-      // setStyle drops custom sources. Reattach whenever the style settles without them.
+      // setStyle diffs away sources that are not in the new basemap, and it does
+      // not emit style.load for that path. isStyleLoaded() also stays false until
+      // every tile source is ready, so a guard on it misses the only event we get.
+      // A full style reload fires style.load once the document is ready — early
+      // enough to add circles, before tiles finish.
       const ensurePins = () => {
-        if (cancelled || mapRef.current !== map || !map.isStyleLoaded()) return;
-        if (!map.getSource(SOURCE_ID)) applyLayers();
+        if (cancelled || mapRef.current !== map) return;
+        try {
+          if (!map.getSource(SOURCE_ID)) applyLayers();
+          else paintPins();
+        } catch {
+          // Style document is still swapping; style.load retries.
+        }
       };
       map.on("styledata", ensurePins);
+      map.on("style.load", ensurePins);
 
       const themeObserver = new MutationObserver(() => {
         const next = readDocumentTheme();
@@ -721,8 +731,7 @@ export default function MapView({
           if (cancelled || mapRef.current !== map) return;
           const nextStyle =
             typeof style === "string" ? style : (JSON.parse(JSON.stringify(style)) as typeof style);
-          map.setStyle(nextStyle);
-          map.once("style.load", ensurePins);
+          map.setStyle(nextStyle, { diff: false });
         });
       });
       themeObserver.observe(document.documentElement, {
@@ -736,6 +745,7 @@ export default function MapView({
         resizeObserver.disconnect();
         themeObserver.disconnect();
         map.off("styledata", ensurePins);
+        map.off("style.load", ensurePins);
         tip.remove();
         pickMarkerRef.current?.remove();
         pickMarkerRef.current = null;
