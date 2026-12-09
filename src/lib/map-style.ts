@@ -28,33 +28,47 @@ export type MapPinColors = {
   label: string;
   labelHalo: string;
   clusterCount: string;
+  pointStrokeWidth: number;
+  clusterStrokeWidth: number;
+  /** Dark clusters are solid kind-colored discs. Light clusters are white. */
+  clusterFillFromKind: boolean;
+  /** Light cluster rings use the kind mix. Dark rings use the cream stroke. */
+  clusterStrokeFromKind: boolean;
 };
 
 /** Pin/cluster paints tuned per basemap so markers stay readable. */
 export function mapPinColors(theme: ResolvedTheme = "light"): MapPinColors {
   if (theme === "light") {
     return {
-      movie: "#c47a12",
-      series: "#1a8f96",
-      mixed: "#8a7350",
+      movie: "#e08a14",
+      series: "#0c8f98",
+      mixed: "#a6843e",
       selected: "#1a1c22",
       ink: "#ffffff",
-      clusterFill: "#fff8ef",
+      clusterFill: "#ffffff",
       label: "#2a2e36",
       labelHalo: "rgba(255, 255, 255, 0.92)",
       clusterCount: "#1a1c22",
+      pointStrokeWidth: 2.5,
+      clusterStrokeWidth: 3,
+      clusterFillFromKind: false,
+      clusterStrokeFromKind: true,
     };
   }
   return {
-    movie: MAP_COLORS.movie,
-    series: MAP_COLORS.series,
-    mixed: MAP_COLORS.mixed,
-    selected: MAP_COLORS.selected,
-    ink: MAP_COLORS.ink,
-    clusterFill: MAP_COLORS.clusterFill,
-    label: "#d8d2c8",
+    movie: "#f2a541",
+    series: "#4fc3c9",
+    mixed: "#e8d9b8",
+    selected: "#fff4e0",
+    ink: "#f4efe6",
+    clusterFill: "#f2a541",
+    label: "#f4efe6",
     labelHalo: "rgba(7, 8, 11, 0.92)",
-    clusterCount: "#f4efe6",
+    clusterCount: "#1b1206",
+    pointStrokeWidth: 2,
+    clusterStrokeWidth: 2,
+    clusterFillFromKind: true,
+    clusterStrokeFromKind: false,
   };
 }
 

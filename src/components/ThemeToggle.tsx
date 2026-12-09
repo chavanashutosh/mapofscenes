@@ -5,7 +5,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { IconMoon, IconSun } from "@/components/Icons";
 import {
   applyResolvedTheme,
-  cycleThemePreference,
   readThemePreference,
   resolveTheme,
   THEME_STORAGE_KEY,
@@ -46,20 +45,16 @@ export default function ThemeToggle({ compact = false, icon = false }: Props) {
     applyResolvedTheme(resolved);
   }, [resolved]);
 
-  const label =
-    preference === "light"
-      ? t("themeLight")
-      : preference === "dark"
-        ? t("themeDark")
-        : t("themeSystem");
+  const label = resolved === "light" ? t("themeLight") : t("themeDark");
 
   const onClick = () => {
-    const next = cycleThemePreference(preference);
+    const next: ThemePreference = resolved === "dark" ? "light" : "dark";
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       /* ignore */
     }
+    applyResolvedTheme(next);
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   };
 

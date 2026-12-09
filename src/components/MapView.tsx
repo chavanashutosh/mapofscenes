@@ -241,8 +241,60 @@ export default function MapView({
         map.getCanvas().style.cursor = interactivePick ? "crosshair" : "";
       };
 
+      const clusterRadius: ExpressionSpecification = [
+        "step",
+        ["get", "point_count"],
+        20,
+        10,
+        26,
+        50,
+        34,
+        200,
+        42,
+        800,
+        50,
+      ];
+
+      const paintPins = () => {
+        if (!map.getLayer(CLUSTER_LAYER)) return;
+        const colors = mapPinColors(theme);
+        const kindColor = kindColorExpr(colors);
+        const clusterColor = clusterColorExpr(colors);
+        const clusterFill = colors.clusterFillFromKind ? clusterColor : colors.clusterFill;
+        const clusterStroke = colors.clusterStrokeFromKind ? clusterColor : colors.ink;
+        const pointStroke: ExpressionSpecification = [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          colors.selected,
+          colors.ink,
+        ];
+        if (map.getLayer(CLUSTER_GLOW_LAYER)) {
+          map.setPaintProperty(CLUSTER_GLOW_LAYER, "circle-color", clusterColor);
+        }
+        map.setPaintProperty(CLUSTER_LAYER, "circle-color", clusterFill);
+        map.setPaintProperty(CLUSTER_LAYER, "circle-stroke-color", clusterStroke);
+        map.setPaintProperty(CLUSTER_LAYER, "circle-stroke-width", colors.clusterStrokeWidth);
+        map.setPaintProperty(CLUSTER_COUNT_LAYER, "text-color", colors.clusterCount);
+        if (map.getLayer(POINT_GLOW_LAYER)) {
+          map.setPaintProperty(POINT_GLOW_LAYER, "circle-color", kindColor);
+        }
+        map.setPaintProperty(POINT_LAYER, "circle-color", kindColor);
+        map.setPaintProperty(POINT_LAYER, "circle-stroke-width", colors.pointStrokeWidth);
+        map.setPaintProperty(POINT_LAYER, "circle-stroke-color", pointStroke);
+        map.setPaintProperty(POINT_LABEL_LAYER, "text-color", colors.label);
+        map.setPaintProperty(POINT_LABEL_LAYER, "text-halo-color", colors.labelHalo);
+        map.setPaintProperty(SELECTED_PULSE_LAYER, "circle-color", kindColor);
+        map.setPaintProperty(SELECTED_RING_LAYER, "circle-stroke-color", colors.selected);
+        map.setPaintProperty(SELECTED_DOT_LAYER, "circle-color", kindColor);
+        map.setPaintProperty(SELECTED_DOT_LAYER, "circle-stroke-color", colors.ink);
+        map.setPaintProperty(SELECTED_DOT_LAYER, "circle-stroke-width", colors.pointStrokeWidth);
+      };
+
       const applyLayers = () => {
-        if (map.getSource(SOURCE_ID)) return;
+        if (map.getSource(SOURCE_ID)) {
+          paintPins();
+          return;
+        }
 
         const serverData = featureCollectionRef.current;
         map.addSource(SOURCE_ID, {
@@ -263,20 +315,6 @@ export default function MapView({
           type: "geojson",
           data: toFeatures(selectedRef.current),
         });
-
-        const clusterRadius: ExpressionSpecification = [
-          "step",
-          ["get", "point_count"],
-          15,
-          10,
-          19,
-          50,
-          24,
-          200,
-          30,
-          800,
-          37,
-        ];
 
         const lite = liteVisualsRef.current;
         const colors = mapPinColors(theme);
@@ -303,11 +341,11 @@ export default function MapView({
           source: SOURCE_ID,
           filter: ["has", "point_count"],
           paint: {
-            "circle-color": colors.clusterFill,
-            "circle-opacity": 0.92,
+            "circle-color": colors.clusterFillFromKind ? clusterColor : colors.clusterFill,
+            "circle-opacity": 1,
             "circle-radius": clusterRadius,
-            "circle-stroke-width": 1.75,
-            "circle-stroke-color": clusterColor,
+            "circle-stroke-width": colors.clusterStrokeWidth,
+            "circle-stroke-color": colors.clusterStrokeFromKind ? clusterColor : colors.ink,
           },
         });
         map.addLayer({
@@ -317,7 +355,7 @@ export default function MapView({
           filter: ["has", "point_count"],
           layout: {
             "text-field": "{point_count_abbreviated}",
-            "text-size": ["step", ["get", "point_count"], 11, 50, 12, 200, 13],
+            "text-size": ["step", ["get", "point_count"], 12, 50, 13, 200, 15],
             "text-font": ["Noto Sans Bold"],
             "text-allow-overlap": true,
           },
@@ -344,7 +382,7 @@ export default function MapView({
             filter: ["!", ["has", "point_count"]],
             paint: {
               "circle-color": kindColor,
-              "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 16],
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 12, 14, 20],
               "circle-blur": 1,
               "circle-opacity": [
                 "case",
@@ -365,10 +403,10 @@ export default function MapView({
             "circle-radius": [
               "case",
               ["boolean", ["feature-state", "hover"], false],
-              ["interpolate", ["linear"], ["zoom"], 3, 7, 14, 10],
-              ["interpolate", ["linear"], ["zoom"], 3, 4.5, 14, 7.5],
+              ["interpolate", ["linear"], ["zoom"], 3, 9, 14, 13],
+              ["interpolate", ["linear"], ["zoom"], 3, 7, 14, 11],
             ],
-            "circle-stroke-width": 1.5,
+            "circle-stroke-width": colors.pointStrokeWidth,
             "circle-stroke-color": [
               "case",
               ["boolean", ["feature-state", "hover"], false],
@@ -440,8 +478,8 @@ export default function MapView({
           source: SELECTED_SOURCE_ID,
           paint: {
             "circle-color": kindColor,
-            "circle-radius": 6.5,
-            "circle-stroke-width": 1.5,
+            "circle-radius": 8,
+            "circle-stroke-width": colors.pointStrokeWidth,
             "circle-stroke-color": colors.ink,
           },
         });
@@ -455,6 +493,7 @@ export default function MapView({
             "circle-color": "#000",
           },
         });
+        paintPins();
       };
 
       let loaded = false;
