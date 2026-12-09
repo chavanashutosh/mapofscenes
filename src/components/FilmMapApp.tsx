@@ -124,7 +124,6 @@ function filtersToParams(opts: {
   countryFilter: string;
   mediaFilter: MediaFilter;
   yearRange: [number, number] | null;
-  yearBounds: [number, number];
 }) {
   const params = new URLSearchParams();
   if (opts.query.trim()) params.set("q", opts.query.trim());
@@ -135,7 +134,7 @@ function filtersToParams(opts: {
     params.set("yearMin", String(opts.yearRange[0]));
     params.set("yearMax", String(opts.yearRange[1]));
   }
-  return params;
+  return params.toString();
 }
 
 function featuresToLocations(fc: MapFeatureCollection | null): FilmLocation[] {
@@ -242,6 +241,9 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   const hydrated = width >= 0;
   const isMobile = !hydrated || width < 768;
   const fetchSeq = useRef(0);
+  const listSeq = useRef(0);
+  const firstPointsFetch = useRef(true);
+  const firstListFetch = useRef(true);
   const geoRequested = useRef(false);
 
   useEffect(() => {
@@ -322,9 +324,8 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
         countryFilter,
         mediaFilter,
         yearRange,
-        yearBounds: meta.yearBounds,
       }),
-    [deferredQuery, kindFilter, countryFilter, mediaFilter, yearRange, meta.yearBounds],
+    [deferredQuery, kindFilter, countryFilter, mediaFilter, yearRange],
   );
 
   useEffect(() => {
@@ -349,12 +350,27 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return;
-        setMeta({
-          total: data.total ?? 0,
-          kindCounts: data.kindCounts ?? EMPTY_META.kindCounts,
-          yearBounds: data.yearBounds ?? EMPTY_META.yearBounds,
-          countries: data.countries ?? [],
-          yearHistogram: data.yearHistogram ?? {},
+        const total = data.total ?? 0;
+        const kindCounts = data.kindCounts ?? EMPTY_META.kindCounts;
+        const yearBounds = (data.yearBounds ?? EMPTY_META.yearBounds) as [number, number];
+        setMeta((prev) => {
+          if (
+            prev.total === total &&
+            prev.kindCounts.all === kindCounts.all &&
+            prev.kindCounts.movie === kindCounts.movie &&
+            prev.kindCounts.series === kindCounts.series &&
+            prev.yearBounds[0] === yearBounds[0] &&
+            prev.yearBounds[1] === yearBounds[1]
+          ) {
+            return prev;
+          }
+          return {
+            total,
+            kindCounts,
+            yearBounds,
+            countries: data.countries ?? [],
+            yearHistogram: data.yearHistogram ?? {},
+          };
         });
       })
       .catch(() => {});
@@ -382,7 +398,60 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       .catch(() => {});
   }, [filterParams, isMobile, userOrigin, refineMetaLoaded]);
 
-  // Pins + sidebar list in one bootstrap request (meta stays on filterParams above).
+  // Viewport pins. Independent of sidebar page/sort so those changes do not cancel this request.
+  useEffect(() => {
+    if (isMobile) {
+      if (geoStatus === "pending" || geoStatus === "idle") return;
+      if (geoStatus === "denied" || !userOrigin) return;
+    } else if (!mapView) {
+      return;
+    }
+
+    const seq = ++fetchSeq.current;
+    const controller = new AbortController();
+    const params = new URLSearchParams(filterParams);
+    if (isMobile && userOrigin) {
+      appendRadiusParams(params, userOrigin);
+      params.set("zoom", String(MOBILE_POINTS_ZOOM));
+    } else if (mapView) {
+      const { west, south, east, north } = mapView.bounds;
+      params.set("bbox", `${west},${south},${east},${north}`);
+      params.set("zoom", String(mapView.zoom));
+    }
+
+    const debounceMs = isMobile || firstPointsFetch.current ? 0 : 150;
+
+    const timer = window.setTimeout(() => {
+      firstPointsFetch.current = false;
+      setPointsStatus("loading");
+      fetch(`/api/map/points?${params}`, { signal: controller.signal })
+        .then((res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        })
+        .then((points) => {
+          if (seq !== fetchSeq.current) return;
+          setFeatureCollection({
+            type: "FeatureCollection",
+            features: points.features ?? [],
+          });
+          setMapPointCount(Number(points.count ?? 0));
+          setPointsStatus("ready");
+        })
+        .catch((err) => {
+          if (err?.name === "AbortError") return;
+          if (seq !== fetchSeq.current) return;
+          setPointsStatus("error");
+        });
+    }, debounceMs);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [filterParams, isMobile, geoStatus, userOrigin, mapView]);
+
+  // Sidebar titles/places. Skipped when zoomed out, and never blocks pins.
   useEffect(() => {
     if (isMobile) {
       if (geoStatus === "pending" || geoStatus === "idle") return;
@@ -399,78 +468,56 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       setFilmGroups([]);
       setPlaceGroups([]);
       setGroupsTotal(0);
-    } else if (wantsList) {
-      setListIdleReason(null);
-      setListStatus("loading");
+      return;
     }
+    if (!wantsList) return;
 
-    const seq = ++fetchSeq.current;
+    setListIdleReason(null);
+    setListStatus("loading");
+
+    const seq = ++listSeq.current;
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
     params.set("browse", browseMode);
     params.set("sort", sort);
     params.set("page", String(page));
-    params.set("lite", "1");
     if (isMobile && userOrigin) {
       appendRadiusParams(params, userOrigin);
-      params.set("zoom", String(MOBILE_POINTS_ZOOM));
     } else if (mapView) {
       const { west, south, east, north } = mapView.bounds;
       params.set("bbox", `${west},${south},${east},${north}`);
-      params.set("zoom", String(mapView.zoom));
     }
-    if (!wantsList) params.set("list", "0");
 
-    const debounceMs = isMobile
-      ? 0
-      : mapView && mapView.zoom < 8
-        ? 500
-        : 180;
+    const debounceMs = isMobile || firstListFetch.current ? 0 : 150;
 
     const timer = window.setTimeout(() => {
-      setPointsStatus("loading");
-      fetch(`/api/map/bootstrap?${params}`, { signal: controller.signal })
+      firstListFetch.current = false;
+      fetch(`/api/map/list?${params}`, { signal: controller.signal })
         .then((res) => {
           if (!res.ok) throw new Error(String(res.status));
           return res.json();
         })
-        .then((data) => {
-          if (seq !== fetchSeq.current) return;
-          const points = data.points ?? data;
-          setFeatureCollection({
-            type: "FeatureCollection",
-            features: points.features ?? [],
-          });
-          setMapPointCount(Number(points.count ?? 0));
-          setPointsStatus("ready");
-
-          const list = data.list;
-          if (list) {
-            setGroupsTotal(Number(list.total ?? 0));
-            if (browseMode === "films") {
-              setFilmGroups(
-                (list.groups ?? []).map((g: FilmGroup) => ({
-                  ...g,
-                  kind: (g.kind === "series" ? "series" : "movie") as LocationKind,
-                })),
-              );
-              setPlaceGroups([]);
-            } else {
-              setPlaceGroups(list.groups ?? []);
-              setFilmGroups([]);
-            }
-            setListStatus("ready");
-          } else if (wantsList && !isMobile && mapView && mapView.zoom < LIST_ZOOM_MIN && !q) {
-            /* idle zoom state already set */
-          } else if (wantsList) {
-            setListStatus("ready");
+        .then((list) => {
+          if (seq !== listSeq.current) return;
+          setGroupsTotal(Number(list.total ?? 0));
+          if (browseMode === "films") {
+            setFilmGroups(
+              (list.groups ?? []).map((g: FilmGroup) => ({
+                ...g,
+                kind: (g.kind === "series" ? "series" : "movie") as LocationKind,
+              })),
+            );
+            setPlaceGroups([]);
+          } else {
+            setPlaceGroups(list.groups ?? []);
+            setFilmGroups([]);
           }
+          setListStatus("ready");
         })
         .catch((err) => {
           if (err?.name === "AbortError") return;
-          if (seq !== fetchSeq.current) return;
-          setPointsStatus("error");
-          if (wantsList) setListStatus("error");
+          if (seq !== listSeq.current) return;
+          setListStatus("error");
         });
     }, debounceMs);
 
