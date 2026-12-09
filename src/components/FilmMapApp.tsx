@@ -39,14 +39,17 @@ import {
   type ViewMode,
 } from "@/lib/list-controls";
 import type { MediaFilter } from "@/lib/media";
+import {
+  DEFAULT_DESKTOP_VIEW,
+  LAST_MAP_VIEW_KEY,
+  LIST_ZOOM_MIN,
+} from "@/lib/map-constants";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
 const MOBILE_RADIUS_KM = 50;
 /** Above CLUSTER_ZOOM_THRESHOLD (11) so selection/near-me stay in points mode. */
 const MOBILE_NEAR_ZOOM = 12;
 const MOBILE_POINTS_ZOOM = 12;
-/** Below this, desktop sidebar skips list API (world bbox is too heavy). */
-const LIST_ZOOM_MIN = 6;
 const TOUR_SEEN_KEY = "mapofscenes-tour-seen";
 
 type ListStatus = "idle" | "loading" | "ready" | "error";
@@ -247,9 +250,10 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     } catch {
       /* ignore */
     }
-    const id = window.setTimeout(() => setTourOpen(true), 700);
+    if (pointsStatus !== "ready") return;
+    const id = window.setTimeout(() => setTourOpen(true), 3000);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [pointsStatus]);
 
   // Warm the MapLibre style cache before the map chunk mounts (light is default).
   useEffect(() => {
@@ -357,54 +361,6 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     return () => controller.abort();
   }, [filterParams, isMobile, geoStatus, userOrigin]);
 
-  // Map pins: mobile = GPS 50 km radius (always points); desktop = viewport bbox.
-  useEffect(() => {
-    if (isMobile) {
-      if (geoStatus === "pending" || geoStatus === "idle") return;
-      if (geoStatus === "denied" || !userOrigin) return;
-    } else if (!mapView) {
-      return;
-    }
-
-    const seq = ++fetchSeq.current;
-    const controller = new AbortController();
-    const params = new URLSearchParams(filterParams);
-    if (isMobile && userOrigin) {
-      appendRadiusParams(params, userOrigin);
-      // Points-safe zoom — server also skips clusters when radius is set.
-      params.set("zoom", String(MOBILE_POINTS_ZOOM));
-    } else if (mapView) {
-      const { west, south, east, north } = mapView.bounds;
-      params.set("bbox", `${west},${south},${east},${north}`);
-      params.set("zoom", String(mapView.zoom));
-    }
-    const timer = window.setTimeout(() => {
-      setPointsStatus("loading");
-      fetch(`/api/map/points?${params}`, { signal: controller.signal })
-        .then((res) => {
-          if (!res.ok) throw new Error(String(res.status));
-          return res.json();
-        })
-        .then((data) => {
-          if (seq !== fetchSeq.current) return;
-          setFeatureCollection({
-            type: "FeatureCollection",
-            features: data.features ?? [],
-          });
-          setMapPointCount(Number(data.count ?? 0));
-          setPointsStatus("ready");
-        })
-        .catch(() => {
-          if (seq !== fetchSeq.current) return;
-          setPointsStatus("error");
-        });
-    }, isMobile ? 0 : 180);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [mapView, filterParams, isMobile, geoStatus, userOrigin]);
-
   // Full meta (countries + histogram) when user opens Refine.
   const loadRefineMeta = useCallback(() => {
     if (refineMetaLoaded) return;
@@ -426,69 +382,97 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       .catch(() => {});
   }, [filterParams, isMobile, userOrigin, refineMetaLoaded]);
 
-  // Sidebar list — mobile: sheet + radius; desktop: viewport bbox (parallel with pins).
+  // Pins + sidebar list in one bootstrap request (meta stays on filterParams above).
   useEffect(() => {
     if (isMobile) {
-      if (!listOpen) return;
       if (geoStatus === "pending" || geoStatus === "idle") return;
-      if (geoStatus === "denied") return;
-    } else {
-      if (!mapView) return;
-      const q = deferredQuery.trim();
-      if (mapView.zoom < LIST_ZOOM_MIN && !q) {
-        setListStatus("idle");
-        setListIdleReason("zoom");
-        setFilmGroups([]);
-        setPlaceGroups([]);
-        setGroupsTotal(0);
-        return;
-      }
+      if (geoStatus === "denied" || !userOrigin) return;
+    } else if (!mapView) {
+      return;
     }
 
-    setListIdleReason(null);
-    setListStatus("loading");
+    const wantsList = !isMobile || listOpen;
+    const q = deferredQuery.trim();
+    if (!isMobile && mapView && mapView.zoom < LIST_ZOOM_MIN && !q) {
+      setListStatus("idle");
+      setListIdleReason("zoom");
+      setFilmGroups([]);
+      setPlaceGroups([]);
+      setGroupsTotal(0);
+    } else if (wantsList) {
+      setListIdleReason(null);
+      setListStatus("loading");
+    }
 
+    const seq = ++fetchSeq.current;
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
     params.set("browse", browseMode);
     params.set("sort", sort);
     params.set("page", String(page));
+    params.set("lite", "1");
     if (isMobile && userOrigin) {
       appendRadiusParams(params, userOrigin);
+      params.set("zoom", String(MOBILE_POINTS_ZOOM));
     } else if (mapView) {
       const { west, south, east, north } = mapView.bounds;
       params.set("bbox", `${west},${south},${east},${north}`);
       params.set("zoom", String(mapView.zoom));
     }
+    if (!wantsList) params.set("list", "0");
 
-    const delay = isMobile ? 0 : 180;
+    const debounceMs = isMobile
+      ? 0
+      : mapView && mapView.zoom < 8
+        ? 500
+        : 180;
+
     const timer = window.setTimeout(() => {
-      fetch(`/api/map/list?${params}`, { signal: controller.signal })
+      setPointsStatus("loading");
+      fetch(`/api/map/bootstrap?${params}`, { signal: controller.signal })
         .then((res) => {
           if (!res.ok) throw new Error(String(res.status));
           return res.json();
         })
         .then((data) => {
-          setGroupsTotal(Number(data.total ?? 0));
-          if (browseMode === "films") {
-            setFilmGroups(
-              (data.groups ?? []).map((g: FilmGroup) => ({
-                ...g,
-                kind: (g.kind === "series" ? "series" : "movie") as LocationKind,
-              })),
-            );
-            setPlaceGroups([]);
-          } else {
-            setPlaceGroups(data.groups ?? []);
-            setFilmGroups([]);
+          if (seq !== fetchSeq.current) return;
+          const points = data.points ?? data;
+          setFeatureCollection({
+            type: "FeatureCollection",
+            features: points.features ?? [],
+          });
+          setMapPointCount(Number(points.count ?? 0));
+          setPointsStatus("ready");
+
+          const list = data.list;
+          if (list) {
+            setGroupsTotal(Number(list.total ?? 0));
+            if (browseMode === "films") {
+              setFilmGroups(
+                (list.groups ?? []).map((g: FilmGroup) => ({
+                  ...g,
+                  kind: (g.kind === "series" ? "series" : "movie") as LocationKind,
+                })),
+              );
+              setPlaceGroups([]);
+            } else {
+              setPlaceGroups(list.groups ?? []);
+              setFilmGroups([]);
+            }
+            setListStatus("ready");
+          } else if (wantsList && !isMobile && mapView && mapView.zoom < LIST_ZOOM_MIN && !q) {
+            /* idle zoom state already set */
+          } else if (wantsList) {
+            setListStatus("ready");
           }
-          setListStatus("ready");
         })
         .catch((err) => {
           if (err?.name === "AbortError") return;
-          setListStatus("error");
+          if (seq !== fetchSeq.current) return;
+          setPointsStatus("error");
+          if (wantsList) setListStatus("error");
         });
-    }, delay);
+    }, debounceMs);
 
     return () => {
       window.clearTimeout(timer);
@@ -869,11 +853,31 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       ? kindCounts.all
       : kindCounts[kindFilter];
   const mapInitialView = useMemo(() => {
-    if (!isMobile || !userOrigin) return undefined;
-    return {
-      center: [userOrigin.lng, userOrigin.lat] as [number, number],
-      zoom: MOBILE_NEAR_ZOOM,
-    };
+    if (isMobile && userOrigin) {
+      return {
+        center: [userOrigin.lng, userOrigin.lat] as [number, number],
+        zoom: MOBILE_NEAR_ZOOM,
+      };
+    }
+    if (!isMobile && typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(LAST_MAP_VIEW_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { center?: [number, number]; zoom?: number };
+          const z = parsed.zoom;
+          if (parsed.center?.length === 2 && z != null && Number.isFinite(z) && z >= LIST_ZOOM_MIN) {
+            return {
+              center: parsed.center,
+              zoom: z,
+            };
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      return DEFAULT_DESKTOP_VIEW;
+    }
+    return undefined;
   }, [isMobile, userOrigin]);
   const showNearbyDenied = isMobile && geoStatus === "denied";
   const showMap =
@@ -949,12 +953,9 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           <MapLoadingStatus />
         )}
         <div className="map-vignette" aria-hidden />
-        {(pointsStatus === "loading" || (isMobile && geoStatus === "pending")) &&
-          !featureCollection && (
+        {isMobile && geoStatus === "pending" && (
           <div className="toast" role="status">
-            {isMobile && geoStatus === "pending"
-              ? tChrome("toastFinding")
-              : tChrome("loadingPins")}
+            {tChrome("toastFinding")}
           </div>
         )}
         {pointsStatus === "error" && (

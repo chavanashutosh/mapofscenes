@@ -126,7 +126,6 @@ export function buildLocationConditions(filters: LocationQueryFilters): SQL[] {
         ${locations.title} ILIKE ${pattern} ESCAPE '\\'
         OR ${locations.name} ILIKE ${pattern} ESCAPE '\\'
         OR ${locations.country} ILIKE ${pattern} ESCAPE '\\'
-        OR ${locations.summary} ILIKE ${pattern} ESCAPE '\\'
       )`,
     );
   }
@@ -147,6 +146,18 @@ export function bboxCondition(bbox: BBox): SQL {
   }
   // Crosses ±180: lng >= west OR lng <= east
   return and(latOk, or(gte(locations.lng, bbox.west), lte(locations.lng, bbox.east)))!;
+}
+
+/** True when chip-level catalogue stats can use the materialized global row. */
+export function isDefaultCatalogFilters(filters: LocationQueryFilters): boolean {
+  return (
+    !filters.q?.trim() &&
+    (!filters.kind || filters.kind === "all") &&
+    (!filters.country || filters.country === "all") &&
+    (!filters.media || filters.media === "all") &&
+    filters.yearMin == null &&
+    filters.yearMax == null
+  );
 }
 
 export function parseMapFilters(searchParams: URLSearchParams): LocationQueryFilters {

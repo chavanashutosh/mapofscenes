@@ -16,6 +16,10 @@ import {
   type MapPinColors,
 } from "@/lib/map-style";
 import { resolveTheme, type ResolvedTheme } from "@/lib/theme";
+import {
+  DEFAULT_DESKTOP_VIEW,
+  LAST_MAP_VIEW_KEY,
+} from "@/lib/map-constants";
 import type { FilmLocation } from "@/lib/types";
 
 function readDocumentTheme(): ResolvedTheme {
@@ -203,7 +207,7 @@ export default function MapView({
 
     void loadCinematicStyle(theme).then((style) => {
       if (cancelled || !containerRef.current) return;
-      const view = initialViewRef.current ?? { center: [12, 28] as [number, number], zoom: 1.7 };
+      const view = initialViewRef.current ?? DEFAULT_DESKTOP_VIEW;
       const map = new maplibregl.Map({
         container,
         style,
@@ -518,6 +522,19 @@ export default function MapView({
 
       const emitViewport = () => {
         const b = map.getBounds();
+        const zoom = map.getZoom();
+        const center = map.getCenter();
+        try {
+          localStorage.setItem(
+            LAST_MAP_VIEW_KEY,
+            JSON.stringify({
+              center: [center.lng, center.lat],
+              zoom,
+            }),
+          );
+        } catch {
+          /* ignore */
+        }
         onViewportChangeRef.current?.({
           bounds: {
             west: b.getWest(),
@@ -525,7 +542,7 @@ export default function MapView({
             east: b.getEast(),
             north: b.getNorth(),
           },
-          zoom: map.getZoom(),
+          zoom,
         });
       };
       map.on("load", () => emitViewport());

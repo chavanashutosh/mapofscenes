@@ -19,6 +19,7 @@ import { distanceMeters, normalizeTitle } from "./duplicates";
 import { getDb } from "./db/client";
 import {
   bboxCondition,
+  isDefaultCatalogFilters,
   radiusCondition,
   type BBox,
   type GeoRadius,
@@ -359,6 +360,48 @@ export type MapFeaturesResponse = {
   features: (MapClusterFeature | MapPointFeature)[];
 };
 
+function bboxAreaDegrees(bbox: BBox): number {
+  const latSpan = Math.max(0, bbox.north - bbox.south);
+  const lngSpan = Math.max(0, bbox.east - bbox.west);
+  return latSpan * lngSpan;
+}
+
+export async function refreshMapCatalogStats(): Promise<void> {
+  const db = getDb();
+  await db.execute(sql`REFRESH MATERIALIZED VIEW map_catalog_stats`);
+}
+
+async function readMapCatalogStats(): Promise<{
+  total: number;
+  movies: number;
+  yearMin: number | null;
+  yearMax: number | null;
+} | null> {
+  try {
+    const db = getDb();
+    const rows = await db.execute<{
+      total: number;
+      movies: number;
+      year_min: number | null;
+      year_max: number | null;
+    }>(sql`
+      SELECT total, movies, year_min, year_max
+      FROM map_catalog_stats
+      LIMIT 1
+    `);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      total: Number(row.total),
+      movies: Number(row.movies),
+      yearMin: row.year_min != null ? Number(row.year_min) : null,
+      yearMax: row.year_max != null ? Number(row.year_max) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function gridSizeForZoom(zoom: number): number {
   // Degrees per cell; coarser when zoomed out.
   if (zoom < 3) return 20;
@@ -381,7 +424,13 @@ export async function queryMapFeatures(opts: {
     zoom: opts.zoom,
     filters: opts.filters,
   });
-  return getCached(cacheKey, 30_000, () => queryMapFeaturesInner(opts));
+  const largeClusters =
+    !opts.radius &&
+    opts.zoom < CLUSTER_ZOOM_THRESHOLD &&
+    opts.bbox != null &&
+    bboxAreaDegrees(opts.bbox) > 80;
+  const ttl = largeClusters ? 300_000 : 30_000;
+  return getCached(cacheKey, ttl, () => queryMapFeaturesInner(opts));
 }
 
 async function queryMapFeaturesInner(opts: {
@@ -529,8 +578,19 @@ async function getMapMetaInner(
   const countryLimit = Math.min(Math.max(opts.countryLimit ?? 500, 20), 500);
   const skipHistogram = opts.skipHistogram === true;
 
-  const [totalsRows, countryRows, decadeRows] = await Promise.all([
-    db
+  const useMvTotals = !space && isDefaultCatalogFilters(filters);
+  const mvStats = useMvTotals ? await readMapCatalogStats() : null;
+
+  const totalsPromise = mvStats
+    ? Promise.resolve([
+        {
+          all: mvStats.total,
+          movie: mvStats.movies,
+          yearMin: mvStats.yearMin,
+          yearMax: mvStats.yearMax,
+        },
+      ])
+    : db
       .select({
         all: count(),
         movie: sql<number>`SUM(CASE WHEN ${locations.kind} = 'movie' THEN 1 ELSE 0 END)`,
@@ -538,7 +598,10 @@ async function getMapMetaInner(
         yearMax: max(locations.year),
       })
       .from(locations)
-      .where(base),
+      .where(base);
+
+  const [totalsRows, countryRows, decadeRows] = await Promise.all([
+    totalsPromise,
     db
       .select({
         country: locations.country,
@@ -619,11 +682,12 @@ function listCacheKey(
 async function cachedGroupTotal(
   key: string,
   compute: () => Promise<number>,
+  ttlMs = 90_000,
 ): Promise<number> {
   const hit = listTotalCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.total;
   const total = await compute();
-  listTotalCache.set(key, { total, expires: Date.now() + 60_000 });
+  listTotalCache.set(key, { total, expires: Date.now() + ttlMs });
   return total;
 }
 

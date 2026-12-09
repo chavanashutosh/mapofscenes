@@ -138,6 +138,46 @@ async function ensureSchema(sql) {
   await sql`CREATE INDEX IF NOT EXISTS locations_status_name_lower_idx ON locations (status, lower(name), lower(country))`;
 }
 
+async function applyDatabaseOptimizations(sql) {
+  try {
+    await sql`
+      CREATE MATERIALIZED VIEW IF NOT EXISTS map_catalog_stats AS
+      SELECT
+        COUNT(*)::int AS total,
+        SUM(CASE WHEN kind = 'movie' THEN 1 ELSE 0 END)::int AS movies,
+        MIN(year) AS year_min,
+        MAX(year) AS year_max
+      FROM locations
+      WHERE status = 'published'
+    `;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS map_catalog_stats_singleton_idx ON map_catalog_stats ((true))`;
+  } catch (err) {
+    console.warn("[bootstrap-import] map_catalog_stats:", err?.message || err);
+  }
+  try {
+    await sql`CREATE INDEX IF NOT EXISTS locations_published_lat_lng_idx ON locations (lat, lng) WHERE status = 'published'`;
+  } catch (err) {
+    console.warn("[bootstrap-import] published lat/lng index:", err?.message || err);
+  }
+  try {
+    await sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
+    await sql`CREATE INDEX IF NOT EXISTS titles_search_text_trgm_idx ON titles USING gin (search_text gin_trgm_ops)`;
+  } catch (err) {
+    console.warn("[bootstrap-import] pg_trgm:", err?.message || err);
+  }
+  try {
+    await sql`REFRESH MATERIALIZED VIEW map_catalog_stats`;
+  } catch (err) {
+    console.warn("[bootstrap-import] refresh map_catalog_stats:", err?.message || err);
+  }
+  try {
+    await sql`ANALYZE locations`;
+    await sql`ANALYZE titles`;
+  } catch (err) {
+    console.warn("[bootstrap-import] ANALYZE:", err?.message || err);
+  }
+}
+
 async function importLocations(sql) {
   const [{ count }] = await sql`SELECT count(*)::int AS count FROM locations`;
   if (count > 0 && !force) {
@@ -353,6 +393,7 @@ async function main() {
     if (typeof global.gc === "function") global.gc();
     await importTitles(sql);
     await importTitleExtras(sql);
+    await applyDatabaseOptimizations(sql);
     console.log("[bootstrap-import] Done.");
   } finally {
     await sql.end({ timeout: 5 });
