@@ -85,6 +85,9 @@
     "aiThinking": "Čítam vašu otázku…",
     "aiResults": "Výsledky AI hľadania",
     "aiError": "AI hľadanie teraz nie je dostupné. Skúste to znova.",
+    "aiRateLimit": "Za krátky čas ste položili veľa otázok. Počkajte prosím {seconds} sekúnd a skúste to znova.",
+    "aiRateLimitReady": "Rovnakú otázku môžete teraz položiť znova.",
+    "aiTryAgain": "Skúsiť znova",
     "aiBack": "Späť na návrhy",
     "aiNone": "Žiadne výsledky. Skúste menej slov."
   },

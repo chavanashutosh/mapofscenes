@@ -1,4 +1,6 @@
 import { runAiSearch } from "@/lib/ai-search";
+import { aiGuard } from "@/lib/ai-store";
+import { clientKeyFromHeaders } from "@/lib/client-ip";
 import {
   isBrowserMapRequest,
   mapPointsForbiddenResponse,
@@ -22,7 +24,15 @@ export async function GET(request: Request) {
   }
 
   try {
-    const data = await runAiSearch(q);
+    const limit = await aiGuard.checkRateLimit(clientKeyFromHeaders(request.headers));
+    if (!limit.ok) {
+      return Response.json(
+        { error: "Too many requests", message: "Please wait a moment and try again." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
+      );
+    }
+
+    const data = await aiGuard.getAnswer(q, () => runAiSearch(q));
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("[ai/search]", err);

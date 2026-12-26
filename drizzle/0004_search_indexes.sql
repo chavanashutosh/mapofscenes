@@ -2,7 +2,7 @@
 -- Same SQL as scripts/search-indexes.sql, kept as a migration so fresh
 -- databases get the indexes as well. Safe to re-run.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
+--> statement-breakpoint
 ALTER TABLE "titles"
   ADD COLUMN IF NOT EXISTS "fact_text" text
   GENERATED ALWAYS AS (lower(search_text || ' ' || COALESCE(facts::text, ''))) STORED;

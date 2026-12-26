@@ -2,7 +2,7 @@ import type { FilmLocation } from "./types";
 
 /**
  * Compact wire format for the map: one row per location, repeated strings
- * moved into lookup tables, Wikimedia Commons URLs reduced to file names.
+ * moved into lookup tables, Wikimedia file URLs reduced to file names.
  * Summaries, credits and licences are left out and fetched per location.
  */
 export type CompactPayload = {
@@ -14,15 +14,17 @@ export type CompactPayload = {
 };
 
 const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const WIKI = "https://en.wikipedia.org/wiki/Special:FilePath/";
 
 function packUrl(url: string | undefined): string {
   const value = url?.trim() ?? "";
+  if (value.startsWith(WIKI)) return `~${value.slice(WIKI.length)}`;
   if (value.startsWith(COMMONS)) return `~${value.slice(COMMONS.length)}`;
   return value;
 }
 
 function unpackUrl(value: string): string {
-  return value.startsWith("~") ? COMMONS + value.slice(1) : value;
+  return value.startsWith("~") ? WIKI + value.slice(1) : value;
 }
 
 export function encodeCompact(locations: FilmLocation[]): CompactPayload {

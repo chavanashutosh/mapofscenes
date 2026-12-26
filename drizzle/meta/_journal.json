@@ -13,7 +13,35 @@
       "idx": 1,
       "version": "7",
       "when": 1796674500000,
+      "tag": "0001_list_perf_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796674600000,
+      "tag": "0002_title_posters_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796674700000,
+      "tag": "0003_catalog_stats_and_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796674800000,
       "tag": "0004_search_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796674900000,
+      "tag": "0005_ai_search_guard",
       "breakpoints": true
     }
   ]

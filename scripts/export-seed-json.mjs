@@ -258,8 +258,49 @@ async function exportLocations() {
   );
 }
 
+/** Compare seed files with Postgres without writing them. */
+async function checkSeedSync() {
+  const problems = [];
+  const [{ n: dbTitles }] = await sql`SELECT count(*)::int AS n FROM titles`;
+  const [{ n: dbLocations }] = await sql`SELECT count(*)::int AS n FROM locations`;
+  const titlesFile = readJson(path.join(root, "data", "titles.json"), { rows: [] });
+  const extrasFile = readJson(path.join(root, "data", "title-extras.json"), { rows: [] });
+  const locationsFile = readJson(path.join(root, "data", "locations.json"), []);
+  const studioFile = readJson(path.join(root, "data", "studio-locations.json"), []);
+  const [{ n: dbExtras }] = await sql`
+    SELECT count(*)::int AS n FROM titles
+    WHERE facts IS NOT NULL OR coalesce(poster_file, '') <> '' OR poster_credit IS NOT NULL
+  `;
+  if ((titlesFile.rows?.length ?? 0) !== dbTitles) {
+    problems.push(`titles.json has ${titlesFile.rows?.length ?? 0} rows, DB has ${dbTitles}`);
+  }
+  if ((extrasFile.rows?.length ?? 0) !== dbExtras) {
+    problems.push(`title-extras.json has ${extrasFile.rows?.length ?? 0} rows, DB has ${dbExtras}`);
+  }
+  const fileLocations = (Array.isArray(locationsFile) ? locationsFile.length : 0) + (Array.isArray(studioFile) ? studioFile.length : 0);
+  if (fileLocations !== dbLocations) {
+    problems.push(`locations.json + studio-locations.json have ${fileLocations} rows, DB has ${dbLocations}`);
+  }
+  const [{ n: commonsPosters }] = await sql`
+    SELECT count(*)::int AS n FROM locations WHERE poster_url LIKE 'https://commons.wikimedia.org/wiki/Special:FilePath/%'
+  `;
+  if (commonsPosters > 0) {
+    problems.push(`${commonsPosters} location poster URLs still use the old Commons base`);
+  }
+  if (problems.length) {
+    for (const p of problems) console.error(`seed check: ${p}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`Seed files match Postgres: ${dbTitles} titles, ${dbExtras} extras, ${dbLocations} locations.`);
+  }
+}
+
 async function main() {
   try {
+    if (process.argv.includes("--check")) {
+      await checkSeedSync();
+      return;
+    }
     await exportTitles();
     await exportExtras();
     await exportLocations();

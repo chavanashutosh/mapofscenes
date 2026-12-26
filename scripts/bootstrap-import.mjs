@@ -125,6 +125,22 @@ async function ensureSchema(sql) {
   `;
   await sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS poster_credit text`;
   await sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS facts jsonb`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS ai_search_cache (
+      cache_key text PRIMARY KEY,
+      value jsonb NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS ai_search_cache_expires_idx ON ai_search_cache (expires_at)`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS ai_rate_limits (
+      client_key text PRIMARY KEY,
+      window_start timestamptz NOT NULL,
+      count integer NOT NULL
+    )
+  `;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_lat_lng_idx ON locations (status, lat, lng)`;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_country_idx ON locations (status, country)`;
   await sql`CREATE INDEX IF NOT EXISTS locations_status_kind_idx ON locations (status, kind)`;
@@ -359,7 +375,7 @@ async function importTitles(sql) {
   }
 }
 
-const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const COMMONS = "https://en.wikipedia.org/wiki/Special:FilePath/";
 
 /** data/title-extras.json rows: [qid, posterFile, posterCredit, posterLicence, facts] */
 async function importTitleExtras(sql) {

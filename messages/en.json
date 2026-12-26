@@ -93,6 +93,9 @@
     "aiThinking": "Reading your question…",
     "aiResults": "AI search results",
     "aiError": "AI search is not available right now. Try again.",
+    "aiRateLimit": "You asked many questions in a short time. Please wait {seconds} seconds, then try again.",
+    "aiRateLimitReady": "You can try the same question again now.",
+    "aiTryAgain": "Try again",
     "aiBack": "Back to suggestions",
     "aiNone": "No matches found. Try fewer words."
   },

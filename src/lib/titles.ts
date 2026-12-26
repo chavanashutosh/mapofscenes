@@ -5,7 +5,9 @@ import { getLocationsForTitle } from "./locations";
 import { locations, titles } from "./db/schema";
 import type { FilmLocation, LocationKind } from "./types";
 
-const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+// English Wikipedia resolves both its own (non-free) poster files and files shared
+// from Wikimedia Commons. Commons alone returns 404 for most modern film posters.
+const POSTER_BASE = "https://en.wikipedia.org/wiki/Special:FilePath/";
 
 /** Template-based fact, rendered via messages Title.fact.* (data only, never free text). */
 export type TitleFact =
@@ -50,7 +52,7 @@ export function normalizeTitle(value: string): string {
 
 export function posterUrlFromFile(file: string | null | undefined): string | undefined {
   if (!file?.trim()) return undefined;
-  return COMMONS + encodeURIComponent(file.replace(/ /g, "_"));
+  return POSTER_BASE + encodeURIComponent(file.replace(/ /g, "_"));
 }
 
 async function locationCountsByQid(qids: string[]): Promise<Map<string, number>> {

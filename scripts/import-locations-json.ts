@@ -29,7 +29,7 @@ type TitleRow = [
 /** [qid, posterFile, posterCredit, posterLicence, facts] — see data/title-extras.json */
 type ExtrasRow = [string, string, string, string, unknown[] | null];
 
-const COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const COMMONS = "https://en.wikipedia.org/wiki/Special:FilePath/";
 
 function normalizeSearch(title: string, original: string): string {
   const parts = [title, original].filter(Boolean).join(" ");
@@ -114,6 +114,22 @@ async function main() {
   `);
   await db.execute(sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS poster_credit text`);
   await db.execute(sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS facts jsonb`);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS ai_search_cache (
+      cache_key text PRIMARY KEY,
+      value jsonb NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS ai_search_cache_expires_idx ON ai_search_cache (expires_at)`);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS ai_rate_limits (
+      client_key text PRIMARY KEY,
+      window_start timestamptz NOT NULL,
+      count integer NOT NULL
+    )
+  `);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_lat_lng_idx ON locations (status, lat, lng)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_country_idx ON locations (status, country)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS locations_status_kind_idx ON locations (status, kind)`);

@@ -42,8 +42,8 @@ export const MEDIA_FILTER_OPTIONS: { value: MediaFilter; labelKey: string }[] = 
 ];
 
 /**
- * Requests a smaller rendition of Wikimedia Commons `Special:FilePath` images
- * (they accept a `width` query parameter). Other URLs are returned unchanged.
+ * Requests a smaller rendition of Wikimedia `Special:FilePath` images
+ * (Commons and Wikipedia accept a `width` query parameter). Other URLs are returned unchanged.
  */
 export function sizedImage(url: string | undefined | null, width: number): string {
   const value = url?.trim() ?? "";
@@ -51,7 +51,7 @@ export function sizedImage(url: string | undefined | null, width: number): strin
   try {
     const parsed = new URL(value);
     if (
-      parsed.hostname.endsWith("wikimedia.org") &&
+      (parsed.hostname.endsWith("wikimedia.org") || parsed.hostname.endsWith("wikipedia.org")) &&
       parsed.pathname.includes("Special:FilePath")
     ) {
       parsed.searchParams.set("width", String(width));

@@ -46,10 +46,8 @@ import {
 } from "@/lib/map-constants";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
-const MOBILE_RADIUS_KM = 50;
 /** Above CLUSTER_ZOOM_THRESHOLD (11) so selection/near-me stay in points mode. */
 const MOBILE_NEAR_ZOOM = 12;
-const MOBILE_POINTS_ZOOM = 12;
 const TOUR_SEEN_KEY = "mapofscenes-tour-seen";
 
 type ListStatus = "idle" | "loading" | "ready" | "error";
@@ -106,16 +104,6 @@ function useViewport() {
   const width = useSyncExternalStore(subscribeResize, () => window.innerWidth, () => -1);
   const height = useSyncExternalStore(subscribeResize, () => window.innerHeight, () => 800);
   return { width, height };
-}
-
-function appendRadiusParams(
-  params: URLSearchParams,
-  origin: { lat: number; lng: number } | null,
-) {
-  if (!origin) return;
-  params.set("lat", String(origin.lat));
-  params.set("lng", String(origin.lng));
-  params.set("radiusKm", String(MOBILE_RADIUS_KM));
 }
 
 function filtersToParams(opts: {
@@ -199,6 +187,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
   const [browseMode, setBrowseMode] = useState<BrowseMode>("films");
   const [query, setQuery] = useState("");
+  const [searchMenuOpen, setSearchMenuOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<"all" | LocationKind>("all");
   const [countryFilter, setCountryFilter] = useState("all");
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
@@ -316,35 +305,31 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     return () => window.clearTimeout(start);
   }, [hydrated, isMobile, tChrome]);
 
+  // Keep the map still while the search menu or Ask AI panel is open. The typed text
+  // becomes a filter only after the user picks a suggestion or closes the menu.
+  const filterQuery = searchMenuOpen ? "" : deferredQuery;
   const filterParams = useMemo(
     () =>
       filtersToParams({
-        query: deferredQuery,
+        query: filterQuery,
         kindFilter,
         countryFilter,
         mediaFilter,
         yearRange,
       }),
-    [deferredQuery, kindFilter, countryFilter, mediaFilter, yearRange],
+    [filterQuery, kindFilter, countryFilter, mediaFilter, yearRange],
   );
 
   useEffect(() => {
     setRefineMetaLoaded(false);
   }, [filterParams]);
 
-  // Meta (countries, year bounds, kind counts) — filter-aware; radius-scoped on mobile.
+  // Meta (countries, year bounds, kind counts) — filter-aware.
   useEffect(() => {
-    if (isMobile && (geoStatus === "pending" || geoStatus === "idle")) return;
-    if (isMobile && geoStatus === "denied") return;
-    if (isMobile && geoStatus === "ready" && !userOrigin) return;
-
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
     // kind counts should be kind-agnostic for the chips
     params.delete("kind");
-    if (isMobile && userOrigin) {
-      appendRadiusParams(params, userOrigin);
-    }
     params.set("lite", "1");
     fetch(`/api/map/meta?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
@@ -375,7 +360,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [filterParams, isMobile, geoStatus, userOrigin]);
+  }, [filterParams]);
 
   // Full meta (countries + histogram) when user opens Refine.
   const loadRefineMeta = useCallback(() => {
@@ -383,7 +368,6 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     setRefineMetaLoaded(true);
     const params = new URLSearchParams(filterParams);
     params.delete("kind");
-    if (isMobile && userOrigin) appendRadiusParams(params, userOrigin);
     params.set("full", "1");
     fetch(`/api/map/meta?${params}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -396,28 +380,23 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
         }));
       })
       .catch(() => {});
-  }, [filterParams, isMobile, userOrigin, refineMetaLoaded]);
+  }, [filterParams, refineMetaLoaded]);
 
   // Viewport pins. Independent of sidebar page/sort so those changes do not cancel this request.
+  // Desktop and mobile both follow the visible map area, so panning loads pins in the new area.
   useEffect(() => {
     if (isMobile) {
       if (geoStatus === "pending" || geoStatus === "idle") return;
       if (geoStatus === "denied" || !userOrigin) return;
-    } else if (!mapView) {
-      return;
     }
+    if (!mapView) return;
 
     const seq = ++fetchSeq.current;
     const controller = new AbortController();
     const params = new URLSearchParams(filterParams);
-    if (isMobile && userOrigin) {
-      appendRadiusParams(params, userOrigin);
-      params.set("zoom", String(MOBILE_POINTS_ZOOM));
-    } else if (mapView) {
-      const { west, south, east, north } = mapView.bounds;
-      params.set("bbox", `${west},${south},${east},${north}`);
-      params.set("zoom", String(mapView.zoom));
-    }
+    const { west, south, east, north } = mapView.bounds;
+    params.set("bbox", `${west},${south},${east},${north}`);
+    params.set("zoom", String(mapView.zoom));
 
     const debounceMs = isMobile || firstPointsFetch.current ? 0 : 150;
 
@@ -453,12 +432,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
   // Sidebar titles/places. Skipped when zoomed out, and never blocks pins.
   useEffect(() => {
-    if (isMobile) {
-      if (geoStatus === "pending" || geoStatus === "idle") return;
-      if (geoStatus === "denied" || !userOrigin) return;
-    } else if (!mapView) {
-      return;
-    }
+    if (!mapView) return;
 
     const wantsList = !isMobile || listOpen;
     const q = deferredQuery.trim();
@@ -481,12 +455,8 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     params.set("browse", browseMode);
     params.set("sort", sort);
     params.set("page", String(page));
-    if (isMobile && userOrigin) {
-      appendRadiusParams(params, userOrigin);
-    } else if (mapView) {
-      const { west, south, east, north } = mapView.bounds;
-      params.set("bbox", `${west},${south},${east},${north}`);
-    }
+    const { west, south, east, north } = mapView.bounds;
+    params.set("bbox", `${west},${south},${east},${north}`);
 
     const debounceMs = isMobile || firstListFetch.current ? 0 : 150;
 
@@ -532,8 +502,6 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     page,
     isMobile,
     listOpen,
-    geoStatus,
-    userOrigin,
     mapView,
     deferredQuery,
   ]);
@@ -892,8 +860,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   }, []);
 
   const flyZoom = isMobile ? MOBILE_NEAR_ZOOM : 9.5;
-  const inViewScoped =
-    !isMobile && mapView != null && mapView.zoom >= LIST_ZOOM_MIN;
+  const inViewScoped = mapView != null && mapView.zoom >= LIST_ZOOM_MIN;
   const locationTotal = inViewScoped
     ? mapPointCount
     : kindFilter === "all"
@@ -947,6 +914,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
             places={searchPlaces}
             countries={searchCountries.length ? searchCountries : meta.countries}
             matchCount={locationTotal}
+            onMenuOpenChange={setSearchMenuOpen}
           />
         </div>
         <div className="chrome-actions" data-tour="near-contribute">
@@ -1070,7 +1038,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
             selectedFilmKey={selectedFilmKey}
             selectedPlaceKey={selectedPlaceKey}
             selectedLocationId={selectedLocationId}
-            query={query}
+            query={searchMenuOpen ? "" : query}
             kindFilter={kindFilter}
             kindCounts={kindCounts}
             countryFilter={countryFilter}

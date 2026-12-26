@@ -6,8 +6,12 @@
  *   facts     — add more fun facts (narrative location P840, screenwriter P58,
  *               cinematography P344, editing P1040) to existing titles
  *   titles    — add well-known films and series that are missing from the catalogue
+ *   posters   — backfill missing poster files from English Wikipedia page images
+ *   location-photos — add Commons place photos (P18) to locations without one
+ *   facts-extra — add cast, genre, runtime, awards facts to popular titles without facts
  *
- * Usage: node scripts/enrich-wikidata.mjs [locations|facts|titles|all]
+ * Usage: node scripts/enrich-wikidata.mjs [locations|facts|titles|location-photos ...] [title-limit]
+ * Example: node scripts/enrich-wikidata.mjs location-photos 20000
  * Safe to re-run: every insert is idempotent (dedupe by title+place name/distance,
  * facts skipped when the same fact already exists, titles inserted only when new).
  */
@@ -296,7 +300,7 @@ async function stageLocations() {
       const t = titlesByQid.get(c.title_qid);
       return [
         c.title_qid,
-        `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(t.poster_file.replace(/ /g, "_"))}?width=500`,
+        `https://en.wikipedia.org/wiki/Special:FilePath/${encodeURIComponent(t.poster_file.replace(/ /g, "_"))}?width=500`,
       ];
     }),
   );
@@ -733,14 +737,171 @@ async function stagePosters(limit = 15000) {
   return updates.length;
 }
 
+/** Add a Commons photo (Wikidata P18) to locations that have none. */
+async function stageLocationPhotos(limitTitles = 2000) {
+  const titleRows = await sql`
+    SELECT t.qid, t.sitelinks, count(*)::int AS missing
+    FROM locations l JOIN titles t ON t.qid = l.title_qid
+    WHERE coalesce(l.image_url, '') = '' AND l.status = 'published'
+    GROUP BY t.qid, t.sitelinks
+    ORDER BY t.sitelinks DESC
+    LIMIT ${limitTitles}
+  `;
+  if (!titleRows.length) {
+    console.log("[location-photos] nothing to fill");
+    return 0;
+  }
+  console.log(`[location-photos] checking ${titleRows.length} popular titles for place photos…`);
+  const photosByFilm = new Map();
+  const locIds = new Set();
+  for (let i = 0; i < titleRows.length; i += 150) {
+    const chunk = titleRows.slice(i, i + 150);
+    const values = chunk.map((r) => `wd:${r.qid}`).join(" ");
+    try {
+      const data = await sparql(
+        `SELECT ?film ?loc ?coord ?img WHERE {
+          VALUES ?film { ${values} }
+          ?film wdt:P915 ?loc.
+          ?loc wdt:P625 ?coord; wdt:P18 ?img.
+        }`,
+        { retries: 2, timeoutMs: 60_000 },
+      );
+      for (const b of data.results.bindings) {
+        const filmQid = qidOf(b.film?.value);
+        const locQid = qidOf(b.loc?.value);
+        const point = parsePoint(b.coord?.value);
+        const rawFile = String(b.img?.value || "").split("/").pop();
+        if (!filmQid || !locQid || !point || !rawFile) continue;
+        let file = rawFile;
+        try {
+          file = decodeURIComponent(rawFile);
+        } catch {
+          /* keep as-is */
+        }
+        if (!/\.(jpe?g|png|webp)$/i.test(file)) continue;
+        locIds.add(locQid);
+        let list = photosByFilm.get(filmQid);
+        if (!list) photosByFilm.set(filmQid, (list = []));
+        list.push({ locQid, point, file });
+      }
+    } catch (err) {
+      console.warn(`  location-photos chunk failed (${err.message}); skipped`);
+    }
+    await sleep(120);
+  }
+  console.log(`[location-photos] P18 photos found for ${photosByFilm.size} titles; resolving place labels…`);
+  const labels = await fetchLabels([...locIds]);
+
+  const qids = [...photosByFilm.keys()];
+  const existing = [];
+  for (let i = 0; i < qids.length; i += 500) {
+    const batch = qids.slice(i, i + 500);
+    const rows = await sql`
+      SELECT id, title_qid, name, lat, lng FROM locations
+      WHERE title_qid = ANY(${batch}) AND coalesce(image_url, '') = ''
+    `;
+    existing.push(...rows);
+  }
+  const byFilm = new Map();
+  for (const row of existing) {
+    let list = byFilm.get(row.title_qid);
+    if (!list) byFilm.set(row.title_qid, (list = []));
+    list.push(row);
+  }
+  const updates = [];
+  for (const [filmQid, locs] of byFilm) {
+    const photos = photosByFilm.get(filmQid) || [];
+    for (const loc of locs) {
+      const nameKey = String(loc.name || "").toLowerCase();
+      const match = photos.find((p) => {
+        const label = (labels.get(p.locQid) || "").toLowerCase();
+        return (label && label === nameKey) || haversineMeters(loc.lat, loc.lng, p.point.lat, p.point.lng) < 400;
+      });
+      if (!match) continue;
+      updates.push([loc.id, match.file]);
+    }
+  }
+  for (let i = 0; i < updates.length; i += 400) {
+    const chunk = updates.slice(i, i + 400);
+    await sql`
+      UPDATE locations AS l
+      SET image_url = 'https://en.wikipedia.org/wiki/Special:FilePath/' || v.file || '?width=800',
+          image_credit = COALESCE(NULLIF(l.image_credit, ''), 'Wikimedia Commons')
+      FROM (VALUES ${sql(chunk.map(([id, file]) => [id, encodeURIComponent(file.replace(/ /g, "_"))]))}) AS v(id, file)
+      WHERE l.id = v.id AND coalesce(l.image_url, '') = ''
+    `;
+  }
+  console.log(`[location-photos] updated ${updates.length} locations with a photo`);
+  return updates.length;
+}
+
+/** Add a first set of facts (cast, genre, runtime, awards…) to popular titles that have none. */
+async function stageFactsExtra(limit = 2000) {
+  const rows = await sql`
+    SELECT qid, kind FROM titles
+    WHERE (facts IS NULL OR jsonb_array_length(facts) = 0)
+      AND (sitelinks >= 10 OR EXISTS (SELECT 1 FROM locations l WHERE l.title_qid = titles.qid))
+    ORDER BY sitelinks DESC
+    LIMIT ${limit}
+  `;
+  if (!rows.length) {
+    console.log("[facts-extra] nothing to fill");
+    return 0;
+  }
+  console.log(`[facts-extra] building facts for ${rows.length} titles…`);
+  const kindByQid = new Map(rows.map((r) => [r.qid, r.kind]));
+  const entities = await wbgetentities(
+    rows.map((r) => r.qid),
+    "claims",
+  );
+  const labelIds = new Set();
+  const props = [
+    "P57", "P161", "P136", "P58", "P86", "P344", "P1040", "P272", "P449", "P364", "P495", "P144", "P840",
+  ];
+  for (const e of Object.values(entities)) {
+    const claims = e.claims || {};
+    for (const prop of props) for (const id of claimEntities(claims, prop)) labelIds.add(id);
+  }
+  console.log(`[facts-extra] resolving ${labelIds.size} entity labels…`);
+  const labelEntities = await wbgetentities([...labelIds], "labels");
+  const labelOf = new Map();
+  for (const [id, e] of Object.entries(labelEntities)) {
+    const label = e.labels?.en?.value;
+    if (label) labelOf.set(id, label);
+  }
+  const updates = [];
+  for (const row of rows) {
+    const e = entities[row.qid];
+    if (!e || e.missing) continue;
+    const facts = buildFactsFromClaims(e.claims || {}, labelOf, kindByQid.get(row.qid));
+    if (facts.length) updates.push([row.qid, JSON.stringify(facts)]);
+  }
+  for (let i = 0; i < updates.length; i += 400) {
+    const chunk = updates.slice(i, i + 400);
+    await sql`
+      UPDATE titles AS t
+      SET facts = v.facts::jsonb
+      FROM (VALUES ${sql(chunk)}) AS v(qid, facts)
+      WHERE t.qid = v.qid AND (t.facts IS NULL OR jsonb_array_length(t.facts) = 0)
+    `;
+  }
+  console.log(`[facts-extra] updated ${updates.length} titles`);
+  return updates.length;
+}
+
 /* ---------------------------------- main ------------------------------------- */
 
 const stage = (process.argv[2] || "all").toLowerCase();
 try {
   if (stage === "locations" || stage === "all") await stageLocations();
   if (stage === "facts" || stage === "all") await stageFacts();
+  if (stage === "facts-extra" || stage === "all") await stageFactsExtra();
   if (stage === "titles" || stage === "all") await stageTitles();
   if (stage === "posters" || stage === "all") await stagePosters();
+  if (stage === "location-photos" || stage === "all") {
+    const arg = Number(process.argv[3]);
+    await stageLocationPhotos(Number.isFinite(arg) && arg > 0 ? Math.floor(arg) : 2000);
+  }
   console.log("Done.");
 } catch (err) {
   console.error("Enrichment failed:", err);

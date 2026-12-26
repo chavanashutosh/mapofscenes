@@ -88,7 +88,11 @@ npm run db:up    # local Postgres
 npm run db:import
 npm run enrich:wikidata   # free Wikidata/Wikipedia data: locations, facts, titles, posters
 npm run seed:export       # write current Postgres data back into data/*.json seed files
+npm run seed:check        # verify data/*.json counts match Postgres
+npm run test:core         # offline checks: AI parser, seed files, migration journal
 ```
+
+`npm run enrich:wikidata` also runs `seed:export` at the end, so the seed files stay in step with Postgres.
 
 ### Search indexes
 

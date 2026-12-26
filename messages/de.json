@@ -85,6 +85,9 @@
     "aiThinking": "Frage wird gelesen…",
     "aiResults": "KI-Suchergebnisse",
     "aiError": "Die KI-Suche ist gerade nicht verfügbar. Versuche es erneut.",
+    "aiRateLimit": "Du hast viele Fragen in kurzer Zeit gestellt. Bitte warte {seconds} Sekunden und versuche es dann erneut.",
+    "aiRateLimitReady": "Du kannst dieselbe Frage jetzt erneut stellen.",
+    "aiTryAgain": "Erneut versuchen",
     "aiBack": "Zurück zu den Vorschlägen",
     "aiNone": "Keine Treffer. Versuche es mit weniger Wörtern."
   },

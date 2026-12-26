@@ -9,8 +9,9 @@ import { posterUrlFromFile } from "@/lib/titles";
  * Two layers:
  *  1. A built-in parser that turns plain-English questions into filters
  *     (kind, country, decade, year, genre, person, title words). No key, no cost.
- *  2. Optional LLM parsing: when OPENAI_API_KEY is set, the model turns the
- *     question into the same filter shape. Any failure falls back to layer 1.
+ *  2. Optional LLM parsing: when a provider key is set (MAMMOUTH_API_KEY,
+ *     ARK_API_KEY or OPENAI_API_KEY), the model turns the question into the
+ *     same filter shape. Any failure falls back to layer 1.
  */
 
 export type AiFilters = {
@@ -44,6 +45,8 @@ export type AiSearchResponse = {
   results: AiSearchResult[];
   total: number;
   usedLlm: boolean;
+  llmProvider?: string;
+  llmModel?: string;
 };
 
 /** Common place words people type that are not exact DB country names. */
@@ -254,19 +257,95 @@ function hasFilters(f: AiFilters): boolean {
 
 /* ---------------------------- optional LLM parsing --------------------------- */
 
-type LlmConfig = { key: string; baseUrl: string; model: string };
+type LlmConfig = { key: string; baseUrl: string; model: string; name: string };
 
-function llmConfig(): LlmConfig | null {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) return null;
-  const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-  return { key, baseUrl, model };
+/** Configured OpenAI-compatible providers, tried in this order. */
+function llmConfigs(): LlmConfig[] {
+  const configs: LlmConfig[] = [];
+  const add = (
+    name: string,
+    key: string | undefined,
+    baseUrl: string | undefined,
+    model: string | undefined,
+    defaultBaseUrl: string,
+    defaultModel: string,
+  ) => {
+    if (!key?.trim()) return;
+    configs.push({
+      name,
+      key: key.trim(),
+      baseUrl: (baseUrl?.trim() || defaultBaseUrl).replace(/\/$/, ""),
+      model: model?.trim() || defaultModel,
+    });
+  };
+  // Mammouth tries the fast draft model first, then the main model.
+  const mmKey = process.env.MAMMOUTH_API_KEY;
+  const mmBase = process.env.MAMMOUTH_BASE_URL;
+  const mmModel = process.env.MAMMOUTH_MODEL?.trim() || "gpt-4.1";
+  const mmDraft = process.env.MAMMOUTH_MODEL_DRAFT?.trim();
+  if (mmDraft && mmDraft !== mmModel) {
+    add("mammouth", mmKey, mmBase, mmDraft, "https://api.mammouth.ai/v1", "gpt-4.1-mini");
+  }
+  add("mammouth", mmKey, mmBase, mmModel, "https://api.mammouth.ai/v1", "gpt-4.1");
+  add(
+    "ark",
+    process.env.ARK_API_KEY,
+    process.env.ARK_BASE_URL,
+    process.env.ARK_CHAT_MODEL,
+    "https://ark.ap-southeast.bytepluses.com/api/v3",
+    "glm-5-2-260617",
+  );
+  add(
+    "openai",
+    process.env.OPENAI_API_KEY,
+    process.env.OPENAI_BASE_URL,
+    process.env.OPENAI_MODEL,
+    "https://api.openai.com/v1",
+    "gpt-4o-mini",
+  );
+  return configs;
 }
 
-async function llmParseFilters(query: string, countryNames: string[]): Promise<AiFilters | null> {
-  const cfg = llmConfig();
-  if (!cfg) return null;
+/** Some providers wrap JSON in ```json fences or add extra text around it. */
+function parseJsonObject(raw: string): Record<string, unknown> | null {
+  const trimmed = raw.trim();
+  const unfenced = trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  for (const candidate of [unfenced, trimmed]) {
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      /* try the next form */
+    }
+  }
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try {
+      const parsed = JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+type LlmParseResult = { filters: AiFilters; provider: string; model: string };
+
+async function llmParseFilters(
+  query: string,
+  countryNames: string[],
+): Promise<LlmParseResult | null> {
+  const configs = llmConfigs();
+  if (!configs.length) return null;
   const system = [
     "You turn a user's film-location question into JSON search filters.",
     'Return only JSON: {"kind":"movie"|"series"|null,"country":string|null,"yearFrom":number|null,"yearTo":number|null,"decade":number|null,"genre":string|null,"person":string|null,"personRole":"cast"|"director"|"any"|null,"text":string|null}.',
@@ -275,53 +354,57 @@ async function llmParseFilters(query: string, countryNames: string[]): Promise<A
     "person is a single person's name when the question names an actor, actress or director. text is leftover title words, or null.",
     "Known countries: " + countryNames.slice(0, 200).join(", "),
   ].join("\n");
-  try {
-    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${cfg.key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: query },
-        ],
-      }),
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const raw = data.choices?.[0]?.message?.content;
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: AiFilters = {};
-    if (parsed.kind === "movie" || parsed.kind === "series") out.kind = parsed.kind;
-    if (typeof parsed.country === "string" && parsed.country.trim()) out.country = parsed.country.trim();
-    for (const key of ["yearFrom", "yearTo", "decade"] as const) {
-      const n = Number(parsed[key]);
-      if (parsed[key] != null && Number.isFinite(n) && n > 1800 && n < 2100) out[key] = Math.round(n);
+  for (const cfg of configs) {
+    try {
+      const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          temperature: 0,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: query },
+          ],
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const raw = data.choices?.[0]?.message?.content;
+      if (!raw) continue;
+      const parsed = parseJsonObject(raw);
+      if (!parsed) continue;
+      const out: AiFilters = {};
+      if (parsed.kind === "movie" || parsed.kind === "series") out.kind = parsed.kind;
+      if (typeof parsed.country === "string" && parsed.country.trim()) out.country = parsed.country.trim();
+      for (const key of ["yearFrom", "yearTo", "decade"] as const) {
+        const n = Number(parsed[key]);
+        if (parsed[key] != null && Number.isFinite(n) && n > 1800 && n < 2100) out[key] = Math.round(n);
+      }
+      if (out.decade != null && out.yearFrom == null) {
+        out.yearFrom = out.decade;
+        out.yearTo = out.yearTo ?? out.decade + 9;
+      }
+      if (typeof parsed.genre === "string" && parsed.genre.trim()) out.genre = parsed.genre.trim();
+      if (typeof parsed.person === "string" && parsed.person.trim()) {
+        out.person = parsed.person.trim();
+        out.personRole =
+          parsed.personRole === "cast" || parsed.personRole === "director" ? parsed.personRole : "any";
+      }
+      if (typeof parsed.text === "string" && parsed.text.trim()) out.text = parsed.text.trim();
+      return hasFilters(out) ? { filters: out, provider: cfg.name, model: cfg.model } : null;
+    } catch {
+      // Try the next configured provider.
     }
-    if (out.decade != null && out.yearFrom == null) {
-      out.yearFrom = out.decade;
-      out.yearTo = out.yearTo ?? out.decade + 9;
-    }
-    if (typeof parsed.genre === "string" && parsed.genre.trim()) out.genre = parsed.genre.trim();
-    if (typeof parsed.person === "string" && parsed.person.trim()) {
-      out.person = parsed.person.trim();
-      out.personRole =
-        parsed.personRole === "cast" || parsed.personRole === "director" ? parsed.personRole : "any";
-    }
-    if (typeof parsed.text === "string" && parsed.text.trim()) out.text = parsed.text.trim();
-    return hasFilters(out) ? out : null;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 /* --------------------------------- DB search -------------------------------- */
@@ -346,7 +429,10 @@ export async function runAiSearch(query: string): Promise<AiSearchResponse> {
   const countryNames = meta.countries.map((c) => c.country);
 
   const local = parseAiQuery(query, countryNames);
-  const llm = await llmParseFilters(query, countryNames).catch(() => null);
+  const llmResult = await llmParseFilters(query, countryNames).catch(() => null);
+  const llm = llmResult?.filters ?? null;
+  const llmProvider = llmResult?.provider;
+  const llmModel = llmResult?.model;
   const usedLlm = llm != null;
   const filters: AiFilters = llm ? { ...local, ...stripNulls(llm) } : local;
 
@@ -358,6 +444,8 @@ export async function runAiSearch(query: string): Promise<AiSearchResponse> {
       results: [],
       total: 0,
       usedLlm,
+      llmProvider,
+      llmModel,
     };
   }
 
@@ -515,6 +603,8 @@ export async function runAiSearch(query: string): Promise<AiSearchResponse> {
     results,
     total: results.length,
     usedLlm,
+    llmProvider,
+    llmModel,
   };
 }
 

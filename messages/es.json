@@ -85,6 +85,9 @@
     "aiThinking": "Leyendo tu pregunta…",
     "aiResults": "Resultados de la búsqueda con IA",
     "aiError": "La búsqueda con IA no está disponible ahora. Inténtalo de nuevo.",
+    "aiRateLimit": "Has hecho muchas preguntas en poco tiempo. Espera {seconds} segundos y vuelve a intentarlo.",
+    "aiRateLimitReady": "Ya puedes volver a hacer la misma pregunta.",
+    "aiTryAgain": "Reintentar",
     "aiBack": "Volver a las sugerencias",
     "aiNone": "No hay resultados. Prueba con menos palabras."
   },

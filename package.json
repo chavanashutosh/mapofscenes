@@ -13,8 +13,10 @@
     "db:push": "drizzle-kit push",
     "db:import": "tsx scripts/import-locations-json.ts",
     "seed:export": "node scripts/export-seed-json.mjs",
+    "seed:check": "node scripts/export-seed-json.mjs --check",
+    "test:core": "tsx scripts/test-core.ts",
     "setup:stripe": "node scripts/setup-stripe-agent.mjs",
-    "enrich:wikidata": "node scripts/enrich-wikidata.mjs"
+    "enrich:wikidata": "node scripts/enrich-wikidata.mjs && npm run seed:export"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

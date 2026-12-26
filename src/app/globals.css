@@ -644,6 +644,32 @@ kbd {
 .ai-loading {
   color: var(--text-3);
 }
+.ai-rate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ai-rate p {
+  margin: 0;
+}
+.ai-retry {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ai-retry:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+}
+.ai-retry:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .ai-results {
   list-style: none;
   margin: 0;
@@ -3570,4 +3596,14 @@ html[data-theme="light"] .guided-tour-spotlight {
 .title-poster-credit {
   font-size: 0.75rem;
   opacity: 0.75;
+}
+.title-source {
+  margin: 2rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+.title-source p {
+  margin: 0 0 0.3rem;
 }

@@ -67,3 +67,20 @@ export const titles = pgTable(
     index("titles_kind_idx").on(t.kind),
   ],
 );
+
+export const aiSearchCache = pgTable(
+  "ai_search_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(),
+    value: jsonb("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_search_cache_expires_idx").on(t.expiresAt)],
+);
+
+export const aiRateLimits = pgTable("ai_rate_limits", {
+  clientKey: text("client_key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
+});

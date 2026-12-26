@@ -15,6 +15,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { FilmGroup } from "@/lib/catalog";
 import type { AiSearchResponse } from "@/lib/ai-search";
 import { sizedImage } from "@/lib/media";
+import { isRetryDisabled, nextRetrySeconds, parseRetryAfter } from "@/lib/retry-after";
 import type { FilmLocation } from "@/lib/types";
 
 export type CountryEntry = { country: string; count: number };
@@ -53,9 +54,17 @@ type Props = {
   places: PlaceEntry[];
   countries: CountryEntry[];
   matchCount: number;
+  /** Tells the map when the search menu (suggestions or Ask AI) is open, so typed text is not used as a filter yet. */
+  onMenuOpenChange?: (open: boolean) => void;
 };
 
 type Option = { key: string; pick: SearchPick };
+
+type AiState =
+  | { status: "loading"; q: string }
+  | { status: "ready"; q: string; data: AiSearchResponse }
+  | { status: "error"; q: string }
+  | { status: "rate"; q: string; retryAfter: number };
 
 function score(text: string, q: string): number {
   const t = text.toLowerCase();
@@ -78,6 +87,24 @@ function rank<T>(items: T[], q: string, text: (item: T) => string, limit: number
   return scored.slice(0, limit).map((x) => x.item);
 }
 
+function Thumb({ kind, src }: { kind: "movie" | "series"; src?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  const url = src ? sizedImage(src, 96) : "";
+  return (
+    <span className={`search-thumb kind-${kind}`} aria-hidden>
+      {url && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      ) : kind === "series" ? (
+        <IconTv size={16} />
+      ) : (
+        <IconFilm size={16} />
+      )}
+    </span>
+  );
+}
+
 function Highlight({ text, q }: { text: string; q: string }) {
   const idx = text.toLowerCase().indexOf(q);
   if (!q || idx < 0) return <>{text}</>;
@@ -98,6 +125,7 @@ export default function SearchBox({
   places,
   countries,
   matchCount,
+  onMenuOpenChange,
 }: Props) {
   const tSearch = useTranslations("Search");
   const tList = useTranslations("List");
@@ -113,19 +141,25 @@ export default function SearchBox({
     hits: [],
     total: 0,
   });
-  const [ai, setAi] = useState<{
-    status: "loading" | "ready" | "error";
-    q: string;
-    data?: AiSearchResponse;
-  } | null>(null);
+  const [ai, setAi] = useState<AiState | null>(null);
+  const [retryLeft, setRetryLeft] = useState(0);
 
   const askAi = (text: string) => {
     const question = text.trim();
     if (question.length < 2) return;
     setAi({ status: "loading", q: question });
     fetch(`/api/ai/search?q=${encodeURIComponent(question)}`)
-      .then((res) => (res.ok ? (res.json() as Promise<AiSearchResponse>) : Promise.reject(new Error("failed"))))
-      .then((data) => setAi({ status: "ready", q: question, data }))
+      .then(async (res) => {
+        if (res.status === 429) {
+          return { rate: true as const, retryAfter: parseRetryAfter(res.headers.get("Retry-After")) };
+        }
+        if (!res.ok) throw new Error("failed");
+        return { rate: false as const, data: (await res.json()) as AiSearchResponse };
+      })
+      .then((result) => {
+        if (result.rate) setAi({ status: "rate", q: question, retryAfter: result.retryAfter });
+        else setAi({ status: "ready", q: question, data: result.data });
+      })
       .catch(() => setAi({ status: "error", q: question }));
   };
 
@@ -133,6 +167,14 @@ export default function SearchBox({
   useEffect(() => {
     setAi(null);
   }, [q]);
+
+  // Count down the rate-limit wait for the Try again button.
+  useEffect(() => {
+    if (ai?.status !== "rate") return;
+    setRetryLeft(ai.retryAfter);
+    const id = window.setInterval(() => setRetryLeft((s) => nextRetrySeconds(s)), 1000);
+    return () => window.clearInterval(id);
+  }, [ai]);
 
   // Whole-catalogue search (incl. titles without locations), debounced.
   useEffect(() => {
@@ -194,6 +236,9 @@ export default function SearchBox({
   );
 
   const showList = open && q.length > 0;
+  useEffect(() => {
+    onMenuOpenChange?.(showList);
+  }, [showList, onMenuOpenChange]);
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
 
   // "/" or Ctrl/Cmd+K focuses search from anywhere.
@@ -346,6 +391,23 @@ export default function SearchBox({
               </div>
               {ai.status === "loading" && <p className="ai-answer ai-loading">{tSearch("aiThinking")}</p>}
               {ai.status === "error" && <p className="ai-answer">{tSearch("aiError")}</p>}
+              {ai.status === "rate" && (
+                <div className="ai-answer ai-rate" role="status">
+                  <p>
+                    {retryLeft > 0
+                      ? tSearch("aiRateLimit", { seconds: retryLeft })
+                      : tSearch("aiRateLimitReady")}
+                  </p>
+                  <button
+                    type="button"
+                    className="ai-retry"
+                    disabled={isRetryDisabled(retryLeft)}
+                    onClick={() => askAi(ai.q)}
+                  >
+                    {tSearch("aiTryAgain")}
+                  </button>
+                </div>
+              )}
               {ai.status === "ready" && ai.data && (
                 <>
                   <p className="ai-answer">{ai.data.answer}</p>
@@ -363,16 +425,7 @@ export default function SearchBox({
                               inputRef.current?.blur();
                             }}
                           >
-                            <span className={`search-thumb kind-${r.kind}`} aria-hidden>
-                              {r.posterUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={sizedImage(r.posterUrl, 96)} alt="" loading="lazy" decoding="async" />
-                              ) : r.kind === "series" ? (
-                                <IconTv size={16} />
-                              ) : (
-                                <IconFilm size={16} />
-                              )}
-                            </span>
+                            <Thumb kind={r.kind} src={r.posterUrl} />
                             <span className="search-copy">
                               <span className="search-title">{r.title}</span>
                               <span className="search-meta">
@@ -418,21 +471,7 @@ export default function SearchBox({
                 { key: `t-${group.key}`, pick: { type: "title", group } },
                 aiOffset + n,
                 <>
-                  <span className={`search-thumb kind-${group.kind}`} aria-hidden>
-                    {group.posterUrl || group.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={sizedImage(group.posterUrl || group.imageUrl, 96)}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : group.kind === "series" ? (
-                      <IconTv size={16} />
-                    ) : (
-                      <IconFilm size={16} />
-                    )}
-                  </span>
+                  <Thumb kind={group.kind} src={group.posterUrl || group.imageUrl} />
                   <span className="search-copy">
                     <span className="search-title">
                       <Highlight text={group.title} q={q} />
@@ -454,16 +493,7 @@ export default function SearchBox({
                 { key: `q-${hit.qid}`, pick: { type: "catalogue", hit } },
                 catalogueBase + n,
                 <>
-                  <span className={`search-thumb kind-${hit.kind}`} aria-hidden>
-                    {hit.posterUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={sizedImage(hit.posterUrl, 96)} alt="" loading="lazy" decoding="async" />
-                    ) : hit.kind === "series" ? (
-                      <IconTv size={16} />
-                    ) : (
-                      <IconFilm size={16} />
-                    )}
-                  </span>
+                  <Thumb kind={hit.kind} src={hit.posterUrl} />
                   <span className="search-copy">
                     <span className="search-title">
                       <Highlight text={hit.title} q={q} />

@@ -85,6 +85,9 @@
     "aiThinking": "Lecture de votre question…",
     "aiResults": "Résultats de la recherche IA",
     "aiError": "La recherche IA n’est pas disponible pour le moment. Réessayez.",
+    "aiRateLimit": "Vous avez posé beaucoup de questions en peu de temps. Veuillez patienter {seconds} secondes, puis réessayer.",
+    "aiRateLimitReady": "Vous pouvez maintenant reposer la même question.",
+    "aiTryAgain": "Réessayer",
     "aiBack": "Retour aux suggestions",
     "aiNone": "Aucun résultat. Essayez avec moins de mots."
   },

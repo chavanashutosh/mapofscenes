@@ -138,7 +138,6 @@ function FunFacts({ facts }: { facts: TitleFact[] }) {
           <li key={i}>{line}</li>
         ))}
       </ul>
-      <p className="form-hint">{t("factsSource")}</p>
     </section>
   );
 }
@@ -186,21 +185,6 @@ export default function TitleView({ title, locations }: Props) {
             {title.originalTitle && title.originalTitle !== title.title && (
               <p className="title-original">{title.originalTitle}</p>
             )}
-            <p className="form-hint">
-              <a
-                href={`https://www.wikidata.org/wiki/${title.qid}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="panel-link"
-              >
-                Wikidata {title.qid}
-              </a>
-            </p>
-            {title.posterUrl && title.posterCredit ? (
-              <p className="form-hint title-poster-credit">
-                {t("posterCredit", { credit: title.posterCredit })}
-              </p>
-            ) : null}
           </div>
         </div>
 
@@ -251,6 +235,27 @@ export default function TitleView({ title, locations }: Props) {
             </ul>
           </>
         )}
+
+        <footer className="title-source">
+          <p className="form-hint">
+            <a
+              href={`https://www.wikidata.org/wiki/${title.qid}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="panel-link"
+            >
+              Wikidata {title.qid}
+            </a>
+          </p>
+          {title.posterUrl && title.posterCredit ? (
+            <p className="form-hint title-poster-credit">
+              {t("posterCredit", { credit: title.posterCredit })}
+            </p>
+          ) : null}
+          {title.facts?.length ? (
+            <p className="form-hint">{t("factsSource")}</p>
+          ) : null}
+        </footer>
       </main>
     </div>
   );
