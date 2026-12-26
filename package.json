@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:import": "tsx scripts/import-locations-json.ts",
+    "seed:export": "node scripts/export-seed-json.mjs",
     "setup:stripe": "node scripts/setup-stripe-agent.mjs",
     "enrich:wikidata": "node scripts/enrich-wikidata.mjs"
   },
@@ -22,6 +23,7 @@
     "next": "16.5.0",
     "next-intl": "^4.16.4",
     "postgres": "^4.2.0",
+    "posthog-js": "^1.467.13",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "stripe": "^23.2.0"

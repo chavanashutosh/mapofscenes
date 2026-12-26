@@ -32,6 +32,18 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      {
+        source: "/mos-ph/static/:path*",
+        destination: "https://eu-assets.i.posthog.com/static/:path*",
+      },
+      {
+        source: "/mos-ph/array/:path*",
+        destination: "https://eu-assets.i.posthog.com/array/:path*",
+      },
+      {
+        source: "/mos-ph/:path*",
+        destination: "https://eu.i.posthog.com/:path*",
+      },
       // Sitemap index (the generated /sitemap/{id}.xml files own the /sitemap.xml route name).
       {
         source: "/sitemap.xml",

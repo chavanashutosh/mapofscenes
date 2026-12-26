@@ -10,6 +10,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_APP_URL=https://mapofscenes.com
+ENV NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_1ieV8mL8EVcX1xhGO0vlBuvwqevGcwdliZ2ITwUw1wA
+ENV NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
 RUN npm run build
 
 FROM node:22-alpine AS runner

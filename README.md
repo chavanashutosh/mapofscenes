@@ -87,6 +87,7 @@ npm run lint     # eslint
 npm run db:up    # local Postgres
 npm run db:import
 npm run enrich:wikidata   # free Wikidata/Wikipedia data: locations, facts, titles, posters
+npm run seed:export       # write current Postgres data back into data/*.json seed files
 ```
 
 ### Search indexes

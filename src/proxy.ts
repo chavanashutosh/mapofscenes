@@ -88,5 +88,5 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/((?!api|trpc|_next|_vercel|llms\\.txt|.*\\..*).*)",
+  matcher: "/((?!api|trpc|mos-ph|_next|_vercel|llms\\.txt|.*\\..*).*)",
 };
