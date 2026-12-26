@@ -11,6 +11,12 @@ import { parseSavedMapView } from "../src/lib/map-constants";
 import { decodeCompact, encodeCompact } from "../src/lib/compact";
 import { isRetryDisabled, nextRetrySeconds, parseRetryAfter } from "../src/lib/retry-after";
 import {
+  WEEKLY_UPDATE_INTERVAL_MS,
+  isCronAuthorized,
+  isWeeklyUpdateDue,
+  isWeeklyUpdateEnabled,
+} from "../src/lib/weekly-update";
+import {
   AI_CACHE_TTL_MS,
   AI_RATE_MAX,
   AI_RATE_WINDOW_MS,
@@ -265,6 +271,53 @@ async function runAsyncChecks() {
     left = nextRetrySeconds(left);
     check("try again: enabled at 0", left === 0 && !isRetryDisabled(left));
     check("try again: stays at 0", nextRetrySeconds(0) === 0 && nextRetrySeconds(-3) === 0);
+
+    // 9. Weekly update job: due rule (7 days) and the on/off switch.
+    const day = 24 * 60 * 60 * 1000;
+    const base = 1_700_000_000_000;
+    check("weekly update: due when never run", isWeeklyUpdateDue(null, base));
+    check("weekly update: due when timestamp is bad", isWeeklyUpdateDue("not a date", base));
+    check(
+      "weekly update: not due after 6 days",
+      !isWeeklyUpdateDue(new Date(base).toISOString(), base + 6 * day),
+    );
+    check(
+      "weekly update: due after 7 days",
+      isWeeklyUpdateDue(new Date(base).toISOString(), base + WEEKLY_UPDATE_INTERVAL_MS),
+    );
+    check(
+      "weekly update: off in dev by default",
+      !isWeeklyUpdateEnabled({ NODE_ENV: "development" } as NodeJS.ProcessEnv),
+    );
+    check(
+      "weekly update: on in production by default",
+      isWeeklyUpdateEnabled({ NODE_ENV: "production" } as NodeJS.ProcessEnv),
+    );
+    check(
+      "weekly update: env override on and off",
+      isWeeklyUpdateEnabled({
+        NODE_ENV: "development",
+        WEEKLY_UPDATE_ENABLED: "1",
+      } as NodeJS.ProcessEnv) &&
+        !isWeeklyUpdateEnabled({
+          NODE_ENV: "production",
+          WEEKLY_UPDATE_ENABLED: "0",
+        } as NodeJS.ProcessEnv),
+    );
+    check(
+      "cron trigger: accepts bearer and raw secret",
+      isCronAuthorized("Bearer s3cret", "s3cret") &&
+        isCronAuthorized("bearer s3cret", "s3cret") &&
+        isCronAuthorized("s3cret", "s3cret"),
+    );
+    check(
+      "cron trigger: rejects wrong, empty or missing secret",
+      !isCronAuthorized("Bearer wrong", "s3cret") &&
+        !isCronAuthorized("Bearer ", "s3cret") &&
+        !isCronAuthorized(null, "s3cret") &&
+        !isCronAuthorized("Bearer s3cret", "") &&
+        !isCronAuthorized("Bearer s3cret", undefined),
+    );
   } finally {
     for (const n of names) {
       if (saved[n] === undefined) delete process.env[n];

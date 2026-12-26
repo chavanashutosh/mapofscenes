@@ -37,6 +37,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/data/titles.json ./seed/titles.js
 COPY --from=builder --chown=nextjs:nodejs /app/data/title-extras.json ./seed/title-extras.json
 # One-shot seed into Postgres when tables are empty.
 COPY --from=builder /app/scripts/bootstrap-import.mjs ./scripts/bootstrap-import.mjs
+# Weekly catalogue update job (started by the app scheduler).
+COPY --from=builder /app/scripts/enrich-wikidata.mjs ./scripts/enrich-wikidata.mjs
+COPY --from=builder /app/scripts/export-seed-json.mjs ./scripts/export-seed-json.mjs
+COPY --from=builder /app/scripts/weekly-update.mjs ./scripts/weekly-update.mjs
 COPY --from=builder /app/node_modules/postgres ./node_modules/postgres
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh

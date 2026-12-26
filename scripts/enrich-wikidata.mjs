@@ -893,10 +893,11 @@ async function stageFactsExtra(limit = 2000) {
 
 const stage = (process.argv[2] || "all").toLowerCase();
 try {
+  // New titles first, so their filming locations can be added in the same run.
+  if (stage === "titles" || stage === "all") await stageTitles();
   if (stage === "locations" || stage === "all") await stageLocations();
   if (stage === "facts" || stage === "all") await stageFacts();
   if (stage === "facts-extra" || stage === "all") await stageFactsExtra();
-  if (stage === "titles" || stage === "all") await stageTitles();
   if (stage === "posters" || stage === "all") await stagePosters();
   if (stage === "location-photos" || stage === "all") {
     const arg = Number(process.argv[3]);

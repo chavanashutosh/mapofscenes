@@ -16,7 +16,8 @@
     "seed:check": "node scripts/export-seed-json.mjs --check",
     "test:core": "tsx scripts/test-core.ts",
     "setup:stripe": "node scripts/setup-stripe-agent.mjs",
-    "enrich:wikidata": "node scripts/enrich-wikidata.mjs && npm run seed:export"
+    "enrich:wikidata": "node scripts/enrich-wikidata.mjs && npm run seed:export",
+    "update:weekly": "node scripts/weekly-update.mjs --force"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -87,12 +87,25 @@ npm run lint     # eslint
 npm run db:up    # local Postgres
 npm run db:import
 npm run enrich:wikidata   # free Wikidata/Wikipedia data: locations, facts, titles, posters
+npm run update:weekly     # run the weekly catalogue update now (same job the app runs)
 npm run seed:export       # write current Postgres data back into data/*.json seed files
 npm run seed:check        # verify data/*.json counts match Postgres
 npm run test:core         # offline checks: AI parser, seed files, migration journal
 ```
 
 `npm run enrich:wikidata` also runs `seed:export` at the end, so the seed files stay in step with Postgres.
+
+### Weekly update job
+
+In production the app starts `scripts/weekly-update.mjs` on its own. It checks every 6 hours and runs when 7 days have passed since the last good run. The job adds new films/series, new filming locations, facts, posters and place photos from free Wikidata/Wikipedia data. It also runs `seed:export`. State is stored in Postgres (`bootstrap_meta` keys `weekly_update_*`), and a lock stops two runs at the same time. On a fresh database it waits until the first seed import is done. Set `WEEKLY_UPDATE_ENABLED=0` to turn it off, or `=1` to turn it on in development. Run it by hand with `npm run update:weekly`.
+
+If the in-app scheduler is off, an external cron can trigger the same job. Set `CRON_SECRET` on the server, then schedule a request to `POST /api/cron/weekly` (GET also works):
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://mapofscenes.com/api/cron/weekly
+```
+
+The route returns `202` and the job runs in the background. It uses the same 7-day rule and lock as the in-app scheduler. Add `?force=1` to skip the 7-day rule. Without `CRON_SECRET` the route returns `503`; a wrong or missing secret returns `401`.
 
 ### Search indexes
 
