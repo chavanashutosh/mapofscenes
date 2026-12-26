@@ -6,7 +6,10 @@
     "locationNotFound": "Localización no encontrada — Map of Scenes",
     "locationTitle": "{title} localización — {name}",
     "developersTitle": "Developers — Agent API",
-    "developersDescription": "Agent API de pago para datos estructurados de Map of Scenes. Cita páginas canónicas; el JSON masivo requiere una clave API. Sin anuncios."
+    "developersDescription": "Agent API de pago para datos estructurados de Map of Scenes. Cita páginas canónicas; el JSON masivo requiere una clave API. Sin anuncios.",
+    "titleFilmingLocations": "{label}: localizaciones de rodaje",
+    "titleDescription": "{label}: localizaciones de rodaje — {count, plural, one {# lugar real} other {# lugares reales}}, entre ellos {places}. Mapa, fotos y fuentes en Map of Scenes.",
+    "titleDescriptionNoPlaces": "{label}: localizaciones de rodaje de cine y series en Map of Scenes. Todavía no hay localizaciones registradas para este título."
   },
   "Logo": {
     "homeAria": "Inicio de Map of Scenes",
@@ -76,7 +79,14 @@
     "countries": "Países",
     "catalogue": "Todas las películas y series",
     "noLocationYet": "Aún sin localización",
-    "catalogueCount": "{count, number} títulos en el catálogo"
+    "catalogueCount": "{count, number} títulos en el catálogo",
+    "askAi": "Preguntar a la IA: «{query}»",
+    "askAiHint": "Búsqueda en lenguaje natural: prueba «películas de terror de los años 90»",
+    "aiThinking": "Leyendo tu pregunta…",
+    "aiResults": "Resultados de la búsqueda con IA",
+    "aiError": "La búsqueda con IA no está disponible ahora. Inténtalo de nuevo.",
+    "aiBack": "Volver a las sugerencias",
+    "aiNone": "No hay resultados. Prueba con menos palabras."
   },
   "List": {
     "type": "Tipo",
@@ -139,7 +149,9 @@
     "loadingMap": "Cargando mapa…",
     "backToMap": "Volver al mapa",
     "filmLocationsMap": "Mapa de localizaciones",
-    "coordinates": "{lat} , {lng}"
+    "coordinates": "{lat} , {lng}",
+    "moreFromTitle": "Todas las localizaciones de rodaje de {title}",
+    "factSentence": "{title}{yearPart} es {kind, select, series {una serie de televisión} other {una película}} rodada en {place}, {country}."
   },
   "Auth": {
     "backToMap": "← Mapa",
@@ -296,7 +308,16 @@
       "creator": "Creada por {names}",
       "network": "Emisión original: {names}",
       "genre": "Género: {names}",
-      "production": "Producida por {names}"
+      "production": "Producida por {names}",
+      "screenwriter": "Guion: {names}",
+      "cinematography": "Fotografía: {names}",
+      "editing": "Montaje: {names}",
+      "setIn": "Ambientada en {names}"
     }
+  },
+  "Seo": {
+    "homeH1": "Map of Scenes: localizaciones de rodaje de películas y series",
+    "homeIntro": "Map of Scenes es un mapa interactivo y gratuito de localizaciones de rodaje reales de películas y series: {locations} localizaciones de {titles} películas y series en {countries} países, cada una con coordenadas, fotos y fuentes.",
+    "popularTitles": "Películas y series populares"
   }
 }

@@ -12,7 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:import": "tsx scripts/import-locations-json.ts",
-    "setup:stripe": "node scripts/setup-stripe-agent.mjs"
+    "setup:stripe": "node scripts/setup-stripe-agent.mjs",
+    "enrich:wikidata": "node scripts/enrich-wikidata.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

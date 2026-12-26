@@ -582,6 +582,86 @@ kbd {
   color: var(--accent-2);
 }
 
+/* AI (plain-English) search in the search box */
+.ai-thumb {
+  color: var(--accent);
+  font-size: 16px;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.ai-panel {
+  padding: 10px 8px 6px;
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 8px;
+  min-width: 0;
+}
+.ai-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.ai-question {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.ai-back {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ai-back:hover {
+  color: var(--text);
+}
+.ai-answer {
+  margin: 0 6px 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.ai-loading {
+  color: var(--text-3);
+}
+.ai-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+}
+.ai-result {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ai-result:hover,
+.ai-result:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
 /* ---------- Map ---------- */
 
 .map-stage {

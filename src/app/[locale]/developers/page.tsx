@@ -4,6 +4,7 @@ import DevelopersCheckout from "@/components/DevelopersCheckout";
 import MapOfScenesLogo from "@/components/MapOfScenesLogo";
 import { RATE_LIMIT_PER_HOUR, getFreeSampleSize } from "@/lib/api-keys";
 import { absoluteUrl } from "@/lib/site";
+import { seoAlternates, socialMeta } from "@/lib/seo";
 import { isStripeConfigured } from "@/lib/stripe";
 
 type Props = {
@@ -16,6 +17,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: t("developersTitle"),
     description: t("developersDescription"),
+    alternates: seoAlternates(locale, "/developers"),
+    ...socialMeta({
+      locale,
+      path: "/developers",
+      title: t("developersTitle"),
+      description: t("developersDescription"),
+    }),
   };
 }
 

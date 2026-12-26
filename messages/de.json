@@ -6,7 +6,10 @@
     "locationNotFound": "Ort nicht gefunden — Map of Scenes",
     "locationTitle": "{title} Drehort — {name}",
     "developersTitle": "Developers — Agent API",
-    "developersDescription": "Bezahlte Agent API für strukturierte Map-of-Scenes-Ortsdaten. Kanonische Seiten zitieren; Bulk-JSON braucht einen API-Schlüssel. Keine Werbung."
+    "developersDescription": "Bezahlte Agent API für strukturierte Map-of-Scenes-Ortsdaten. Kanonische Seiten zitieren; Bulk-JSON braucht einen API-Schlüssel. Keine Werbung.",
+    "titleFilmingLocations": "{label} – Drehorte",
+    "titleDescription": "{label} – Drehorte: {count, plural, one {# echter Drehort} other {# echte Drehorte}}, darunter {places}. Karte, Fotos und Quellen auf Map of Scenes.",
+    "titleDescriptionNoPlaces": "{label} – Film- und Serien-Drehorte auf Map of Scenes. Für diesen Titel sind noch keine Drehorte erfasst."
   },
   "Logo": {
     "homeAria": "Map of Scenes Startseite",
@@ -76,7 +79,14 @@
     "countries": "Länder",
     "catalogue": "Alle Filme & Serien",
     "noLocationYet": "Noch kein Drehort",
-    "catalogueCount": "{count, number} Titel im Katalog"
+    "catalogueCount": "{count, number} Titel im Katalog",
+    "askAi": "KI fragen: „{query}“",
+    "askAiHint": "Suche in normaler Sprache – z. B. „Horrorfilme aus den 1990ern“",
+    "aiThinking": "Frage wird gelesen…",
+    "aiResults": "KI-Suchergebnisse",
+    "aiError": "Die KI-Suche ist gerade nicht verfügbar. Versuche es erneut.",
+    "aiBack": "Zurück zu den Vorschlägen",
+    "aiNone": "Keine Treffer. Versuche es mit weniger Wörtern."
   },
   "List": {
     "type": "Typ",
@@ -139,7 +149,9 @@
     "loadingMap": "Karte wird geladen…",
     "backToMap": "Zurück zur Karte",
     "filmLocationsMap": "Film-Drehorte-Karte",
-    "coordinates": "{lat} , {lng}"
+    "coordinates": "{lat} , {lng}",
+    "moreFromTitle": "Alle Drehorte von {title}",
+    "factSentence": "{title}{yearPart} ist {kind, select, series {eine Fernsehserie} other {ein Film}}, gedreht in {place}, {country}."
   },
   "Auth": {
     "backToMap": "← Karte",
@@ -296,7 +308,16 @@
       "creator": "Erdacht von {names}",
       "network": "Erstausstrahlung bei {names}",
       "genre": "Genre: {names}",
-      "production": "Produziert von {names}"
+      "production": "Produziert von {names}",
+      "screenwriter": "Drehbuch: {names}",
+      "cinematography": "Kamera: {names}",
+      "editing": "Schnitt: {names}",
+      "setIn": "Spielt in {names}"
     }
+  },
+  "Seo": {
+    "homeH1": "Map of Scenes – Drehorte von Filmen und Serien",
+    "homeIntro": "Map of Scenes ist eine kostenlose interaktive Karte echter Film- und Serien-Drehorte: {locations} Drehorte zu {titles} Filmen und Serien in {countries} Ländern – jeweils mit Koordinaten, Fotos und Quellen.",
+    "popularTitles": "Beliebte Filme und Serien"
   }
 }

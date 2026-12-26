@@ -1,4 +1,5 @@
 import { getSourceUrls, getWikipediaUrls } from "@/lib/links";
+import { SITE_NAME, breadcrumbJsonLd } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
 import type { FilmLocation } from "@/lib/types";
 
@@ -67,8 +68,14 @@ export function locationToMarkdown(location: FilmLocation): string {
   return lines.join("\n");
 }
 
-export function locationJsonLd(location: FilmLocation): Record<string, unknown> {
+export function locationJsonLd(
+  location: FilmLocation,
+  opts: { pageUrl?: string; homeUrl?: string; titleUrl?: string; locale?: string } = {},
+): Record<string, unknown> {
   const cite = citationBlock(location);
+  // Per-locale canonical URL of the page this JSON-LD is embedded in.
+  const pageUrl = opts.pageUrl ?? cite.canonicalUrl;
+  const homeUrl = opts.homeUrl ?? absoluteUrl("/");
   const workType = location.kind === "series" ? "TVSeries" : "Movie";
   const place: Record<string, unknown> = {
     "@type": "Place",
@@ -87,8 +94,8 @@ export function locationJsonLd(location: FilmLocation): Record<string, unknown> 
   const work: Record<string, unknown> = {
     "@type": workType,
     name: location.title,
-    description: location.summary,
-    url: cite.canonicalUrl,
+    description: location.summary || undefined,
+    url: pageUrl,
   };
   if (location.year) {
     work.dateCreated = String(location.year);
@@ -102,30 +109,40 @@ export function locationJsonLd(location: FilmLocation): Record<string, unknown> 
     "@graph": [
       {
         "@type": "WebPage",
-        "@id": cite.canonicalUrl,
-        url: cite.canonicalUrl,
+        "@id": pageUrl,
+        url: pageUrl,
         name: `${location.title} filming location — ${location.name}`,
         description: cite.sentence,
-        mainEntity: { "@id": `${cite.canonicalUrl}#place` },
-        about: { "@id": `${cite.canonicalUrl}#work` },
+        inLanguage: opts.locale,
+        mainEntity: { "@id": `${pageUrl}#place` },
+        about: { "@id": `${pageUrl}#work` },
+        breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
         isPartOf: {
           "@type": "WebSite",
-          name: "Map of Scenes",
-          url: absoluteUrl("/"),
+          name: SITE_NAME,
+          url: homeUrl,
         },
       },
       {
         ...place,
-        "@id": `${cite.canonicalUrl}#place`,
-        description: location.summary,
+        "@id": `${pageUrl}#place`,
+        description: location.summary || undefined,
         image: location.imageUrl || undefined,
-        subjectOf: { "@id": `${cite.canonicalUrl}#work` },
+        subjectOf: { "@id": `${pageUrl}#work` },
       },
       {
         ...work,
-        "@id": `${cite.canonicalUrl}#work`,
-        locationCreated: { "@id": `${cite.canonicalUrl}#place` },
+        "@id": `${pageUrl}#work`,
+        locationCreated: { "@id": `${pageUrl}#place` },
       },
+      breadcrumbJsonLd(
+        `${pageUrl}#breadcrumb`,
+        [
+          { name: SITE_NAME, url: homeUrl },
+          ...(opts.titleUrl ? [{ name: location.title, url: opts.titleUrl }] : []),
+          { name: location.name, url: pageUrl },
+        ],
+      ),
     ],
   };
 }

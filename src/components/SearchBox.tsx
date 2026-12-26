@@ -13,6 +13,7 @@ import {
 import { IconClose, IconFilm, IconGlobe, IconPin, IconSearch, IconTv } from "@/components/Icons";
 import { useRouter } from "@/i18n/navigation";
 import type { FilmGroup } from "@/lib/catalog";
+import type { AiSearchResponse } from "@/lib/ai-search";
 import { sizedImage } from "@/lib/media";
 import type { FilmLocation } from "@/lib/types";
 
@@ -41,7 +42,8 @@ export type SearchPick =
   | { type: "title"; group: FilmGroup }
   | { type: "catalogue"; hit: CatalogueHit }
   | { type: "place"; place: PlaceEntry }
-  | { type: "country"; country: string };
+  | { type: "country"; country: string }
+  | { type: "ai" };
 
 type Props = {
   query: string;
@@ -111,6 +113,26 @@ export default function SearchBox({
     hits: [],
     total: 0,
   });
+  const [ai, setAi] = useState<{
+    status: "loading" | "ready" | "error";
+    q: string;
+    data?: AiSearchResponse;
+  } | null>(null);
+
+  const askAi = (text: string) => {
+    const question = text.trim();
+    if (question.length < 2) return;
+    setAi({ status: "loading", q: question });
+    fetch(`/api/ai/search?q=${encodeURIComponent(question)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<AiSearchResponse>) : Promise.reject(new Error("failed"))))
+      .then((data) => setAi({ status: "ready", q: question, data }))
+      .catch(() => setAi({ status: "error", q: question }));
+  };
+
+  // A new query closes an earlier AI answer.
+  useEffect(() => {
+    setAi(null);
+  }, [q]);
 
   // Whole-catalogue search (incl. titles without locations), debounced.
   useEffect(() => {
@@ -150,6 +172,7 @@ export default function SearchBox({
 
   const options: Option[] = useMemo(
     () => [
+      ...(q.length >= 3 ? [{ key: "ai", pick: { type: "ai" } as SearchPick }] : []),
       ...results.titles.map((group) => ({
         key: `t-${group.key}`,
         pick: { type: "title", group } as SearchPick,
@@ -167,7 +190,7 @@ export default function SearchBox({
         pick: { type: "country", country: c.country } as SearchPick,
       })),
     ],
-    [results, catalogueHits],
+    [q, results, catalogueHits],
   );
 
   const showList = open && q.length > 0;
@@ -204,6 +227,10 @@ export default function SearchBox({
 
   const choose = (option: Option | undefined) => {
     if (!option) return;
+    if (option.pick.type === "ai") {
+      askAi(query);
+      return;
+    }
     if (option.pick.type === "catalogue") {
       router.push(`/title/${option.pick.hit.qid}`);
     } else {
@@ -230,13 +257,15 @@ export default function SearchBox({
       }
     } else if (event.key === "Escape") {
       event.stopPropagation();
-      if (showList) setOpen(false);
+      if (ai) setAi(null);
+      else if (showList) setOpen(false);
       else if (query) onQueryChange("");
       else inputRef.current?.blur();
     }
   };
 
-  const catalogueBase = results.titles.length;
+  const aiOffset = options[0]?.key === "ai" ? 1 : 0;
+  const catalogueBase = aiOffset + results.titles.length;
   const placeBase = catalogueBase + catalogueHits.length;
   const countryBase = placeBase + results.places.length;
   const renderOption = (option: Option, i: number, body: ReactNode) => {
@@ -306,14 +335,88 @@ export default function SearchBox({
 
       {showList && (
         <div className="search-pop">
+          {ai ? (
+            <div className="ai-panel" role="region" aria-label={tSearch("aiResults")}>
+              <div className="ai-head">
+                <span className="ai-badge">AI</span>
+                <span className="ai-question">{ai.q}</span>
+                <button type="button" className="ai-back" onClick={() => setAi(null)}>
+                  {tSearch("aiBack")}
+                </button>
+              </div>
+              {ai.status === "loading" && <p className="ai-answer ai-loading">{tSearch("aiThinking")}</p>}
+              {ai.status === "error" && <p className="ai-answer">{tSearch("aiError")}</p>}
+              {ai.status === "ready" && ai.data && (
+                <>
+                  <p className="ai-answer">{ai.data.answer}</p>
+                  {ai.data.results.length > 0 && (
+                    <ul className="ai-results">
+                      {ai.data.results.map((r) => (
+                        <li key={r.qid}>
+                          <a
+                            href={`/title/${r.qid}`}
+                            className="search-option ai-result"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/title/${r.qid}`);
+                              setOpen(false);
+                              inputRef.current?.blur();
+                            }}
+                          >
+                            <span className={`search-thumb kind-${r.kind}`} aria-hidden>
+                              {r.posterUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={sizedImage(r.posterUrl, 96)} alt="" loading="lazy" decoding="async" />
+                              ) : r.kind === "series" ? (
+                                <IconTv size={16} />
+                              ) : (
+                                <IconFilm size={16} />
+                              )}
+                            </span>
+                            <span className="search-copy">
+                              <span className="search-title">{r.title}</span>
+                              <span className="search-meta">
+                                <span className={`kind-dot kind-${r.kind}`} aria-hidden />
+                                {r.kind === "series" ? tList("kindSeries") : tList("kindFilm")}
+                                {r.year ? ` · ${r.year}` : ""}
+                                {r.locationCount > 0
+                                  ? ` · ${tList("locationsCount", { count: r.locationCount })}`
+                                  : ` · ${tSearch("noLocationYet")}`}
+                                {r.countries.length > 0 ? ` · ${r.countries.slice(0, 2).join(", ")}` : ""}
+                              </span>
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+          <>
           <ul id={listId} role="listbox" aria-label={tSearch("suggestions")} className="search-list">
+            {options[0]?.key === "ai" &&
+              renderOption(
+                options[0],
+                0,
+                <>
+                  <span className="search-thumb search-thumb-icon ai-thumb" aria-hidden>
+                    ✦
+                  </span>
+                  <span className="search-copy">
+                    <span className="search-title">{tSearch("askAi", { query: query.trim() })}</span>
+                    <span className="search-meta">{tSearch("askAiHint")}</span>
+                  </span>
+                </>,
+              )}
             {results.titles.length > 0 && (
               <li role="presentation" className="search-group">{tSearch("titles")}</li>
             )}
             {results.titles.map((group, n) =>
               renderOption(
                 { key: `t-${group.key}`, pick: { type: "title", group } },
-                n,
+                aiOffset + n,
                 <>
                   <span className={`search-thumb kind-${group.kind}`} aria-hidden>
                     {group.posterUrl || group.imageUrl ? (
@@ -445,6 +548,8 @@ export default function SearchBox({
               {catalogue.total > 0 ? ` · ${tSearch("catalogueCount", { count: catalogue.total })}` : ""}
             </span>
           </div>
+          </>
+          )}
         </div>
       )}
     </div>

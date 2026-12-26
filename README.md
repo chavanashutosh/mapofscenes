@@ -86,7 +86,17 @@ npm run start    # run production build
 npm run lint     # eslint
 npm run db:up    # local Postgres
 npm run db:import
+npm run enrich:wikidata   # free Wikidata/Wikipedia data: locations, facts, titles, posters
 ```
+
+### Search indexes
+
+Search runs on local Postgres only (no external search service or API key):
+
+- `scripts/search-indexes.sql` — creates the `pg_trgm` text indexes and the `titles.fact_text` column. Run it once on an existing database:
+  `docker exec -i filmlocations-postgres-1 psql -U mapofscenes -d mapofscenes < scripts/search-indexes.sql`
+- `drizzle/0004_search_indexes.sql` — the same SQL as a migration.
+- `scripts/bootstrap-import.mjs` and `scripts/import-locations-json.ts` also create these indexes on a fresh database. Each step is guarded, so a missing `pg_trgm` extension never stops a boot or import.
 
 ## Image & poster credits
 

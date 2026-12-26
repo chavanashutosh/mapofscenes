@@ -6,7 +6,10 @@
     "locationNotFound": "Lieu introuvable — Map of Scenes",
     "locationTitle": "{title} lieu de tournage — {name}",
     "developersTitle": "Developers — Agent API",
-    "developersDescription": "API Agent payante pour les données structurées Map of Scenes. Citez les pages canoniques ; le JSON en masse nécessite une clé API. Sans publicité."
+    "developersDescription": "API Agent payante pour les données structurées Map of Scenes. Citez les pages canoniques ; le JSON en masse nécessite une clé API. Sans publicité.",
+    "titleFilmingLocations": "{label} : lieux de tournage",
+    "titleDescription": "{label} : lieux de tournage — {count, plural, one {# lieu réel} other {# lieux réels}}, dont {places}. Carte, photos et sources sur Map of Scenes.",
+    "titleDescriptionNoPlaces": "{label} — lieux de tournage de films et séries sur Map of Scenes. Aucun lieu de tournage n’est encore enregistré pour ce titre."
   },
   "Logo": {
     "homeAria": "Accueil Map of Scenes",
@@ -76,7 +79,14 @@
     "countries": "Pays",
     "catalogue": "Tous les films et séries",
     "noLocationYet": "Pas encore de lieu",
-    "catalogueCount": "{count, number} titres au catalogue"
+    "catalogueCount": "{count, number} titres au catalogue",
+    "askAi": "Demander à l’IA : « {query} »",
+    "askAiHint": "Recherche en langage naturel — essayez « films d’horreur des années 1990 »",
+    "aiThinking": "Lecture de votre question…",
+    "aiResults": "Résultats de la recherche IA",
+    "aiError": "La recherche IA n’est pas disponible pour le moment. Réessayez.",
+    "aiBack": "Retour aux suggestions",
+    "aiNone": "Aucun résultat. Essayez avec moins de mots."
   },
   "List": {
     "type": "Type",
@@ -139,7 +149,9 @@
     "loadingMap": "Chargement de la carte…",
     "backToMap": "Retour à la carte",
     "filmLocationsMap": "Carte des lieux de tournage",
-    "coordinates": "{lat} , {lng}"
+    "coordinates": "{lat} , {lng}",
+    "moreFromTitle": "Tous les lieux de tournage de {title}",
+    "factSentence": "{title}{yearPart} est {kind, select, series {une série télévisée} other {un film}} tourné à {place}, {country}."
   },
   "Auth": {
     "backToMap": "← Carte",
@@ -296,7 +308,16 @@
       "creator": "Créé par {names}",
       "network": "Diffusion originale : {names}",
       "genre": "Genre : {names}",
-      "production": "Produit par {names}"
+      "production": "Produit par {names}",
+      "screenwriter": "Scénario : {names}",
+      "cinematography": "Photographie : {names}",
+      "editing": "Montage : {names}",
+      "setIn": "Se déroule à {names}"
     }
+  },
+  "Seo": {
+    "homeH1": "Map of Scenes – lieux de tournage de films et séries",
+    "homeIntro": "Map of Scenes est une carte interactive gratuite des lieux de tournage réels de films et de séries : {locations} lieux de tournage pour {titles} films et séries dans {countries} pays, chacun avec coordonnées, photos et sources.",
+    "popularTitles": "Films et séries populaires"
   }
 }

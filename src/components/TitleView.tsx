@@ -30,6 +30,8 @@ function Poster({ src, title }: { src?: string; title: string }) {
       src={sizedImage(src, 360)}
       alt={`${title} poster`}
       className="title-poster"
+      decoding="async"
+      fetchPriority="high"
       onError={() => setFailed(true)}
     />
   );
@@ -95,6 +97,10 @@ function FunFacts({ facts }: { facts: TitleFact[] }) {
       case "network":
       case "genre":
       case "production":
+      case "screenwriter":
+      case "cinematography":
+      case "editing":
+      case "setIn":
       case "director":
       case "cast":
       case "composer":

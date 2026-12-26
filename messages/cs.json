@@ -6,7 +6,10 @@
     "locationNotFound": "Lokace nenalezena — Map of Scenes",
     "locationTitle": "{title} filmová lokace — {name}",
     "developersTitle": "Developers — Agent API",
-    "developersDescription": "Placené Agent API pro strukturovaná data Map of Scenes. Citujte kanonické stránky; hromadné JSON vyžaduje API klíč. Bez reklam."
+    "developersDescription": "Placené Agent API pro strukturovaná data Map of Scenes. Citujte kanonické stránky; hromadné JSON vyžaduje API klíč. Bez reklam.",
+    "titleFilmingLocations": "{label} – místa natáčení",
+    "titleDescription": "{label} – místa natáčení: {count, plural, one {# skutečné místo} few {# skutečná místa} many {# skutečného místa} other {# skutečných míst}}, např. {places}. Mapa, fotografie a zdroje na Map of Scenes.",
+    "titleDescriptionNoPlaces": "{label} – místa natáčení filmů a seriálů na Map of Scenes. Pro tento titul zatím nejsou zaznamenána žádná místa natáčení."
   },
   "Logo": {
     "homeAria": "Domů Map of Scenes",
@@ -76,7 +79,14 @@
     "countries": "Země",
     "catalogue": "Všechny filmy a seriály",
     "noLocationYet": "Zatím bez místa",
-    "catalogueCount": "{count, number} titulů v katalogu"
+    "catalogueCount": "{count, number} titulů v katalogu",
+    "askAi": "Zeptat se AI: „{query}“",
+    "askAiHint": "Hledání běžnou řečí – zkuste „hororové filmy z 90. let“",
+    "aiThinking": "Čtu vaši otázku…",
+    "aiResults": "Výsledky AI hledání",
+    "aiError": "AI hledání teď není dostupné. Zkuste to znovu.",
+    "aiBack": "Zpět na návrhy",
+    "aiNone": "Žádné výsledky. Zkuste méně slov."
   },
   "List": {
     "type": "Typ",
@@ -139,7 +149,9 @@
     "loadingMap": "Načítám mapu…",
     "backToMap": "Zpět na mapu",
     "filmLocationsMap": "Mapa filmových lokací",
-    "coordinates": "{lat} , {lng}"
+    "coordinates": "{lat} , {lng}",
+    "moreFromTitle": "Všechna místa natáčení: {title}",
+    "factSentence": "{title}{yearPart}: {kind, select, series {seriál} other {film}} natáčený na místě {place}, {country}."
   },
   "Auth": {
     "backToMap": "← Mapa",
@@ -296,7 +308,16 @@
       "creator": "Tvůrce: {names}",
       "network": "Původní vysílání: {names}",
       "genre": "Žánr: {names}",
-      "production": "Produkce: {names}"
+      "production": "Produkce: {names}",
+      "screenwriter": "Scénář: {names}",
+      "cinematography": "Kamera: {names}",
+      "editing": "Střih: {names}",
+      "setIn": "Místo příběhu: {names}"
     }
+  },
+  "Seo": {
+    "homeH1": "Map of Scenes – místa natáčení filmů a seriálů",
+    "homeIntro": "Map of Scenes je bezplatná interaktivní mapa skutečných míst natáčení filmů a seriálů: {locations} míst natáčení, {titles} filmů a seriálů, {countries} zemí – každé místo se souřadnicemi, fotografiemi a zdroji.",
+    "popularTitles": "Oblíbené filmy a seriály"
   }
 }

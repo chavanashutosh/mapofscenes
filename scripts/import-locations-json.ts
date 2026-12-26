@@ -250,14 +250,34 @@ async function main() {
     if ((i / 500) % 40 === 0) console.log(`  extras ${Math.min(i + 500, extraRows.length)} / ${extraRows.length}`);
   }
 
-  // Fast substring search over ~450k titles (searchTitles uses ILIKE '%q%').
+  // Fast local substring search (titles, places, countries). Each step is
+  // guarded so a missing pg_trgm extension never fails the import.
+  try {
+    await db.execute(sql`ALTER TABLE titles ADD COLUMN IF NOT EXISTS fact_text text GENERATED ALWAYS AS (lower(search_text || ' ' || COALESCE(facts::text, ''))) STORED`);
+  } catch (err) {
+    console.warn("titles.fact_text skipped:", (err as Error).message);
+  }
   try {
     await db.execute(sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`);
-    await db.execute(
-      sql`CREATE INDEX IF NOT EXISTS titles_search_text_trgm_idx ON titles USING gin (search_text gin_trgm_ops)`,
-    );
   } catch (err) {
-    console.warn("pg_trgm index skipped:", (err as Error).message);
+    console.warn("pg_trgm extension skipped:", (err as Error).message);
+  }
+  const searchIndexes = [
+    sql`CREATE INDEX IF NOT EXISTS titles_search_text_trgm_idx ON titles USING gin (search_text gin_trgm_ops)`,
+    sql`CREATE INDEX IF NOT EXISTS titles_search_text_pattern_idx ON titles (search_text text_pattern_ops)`,
+    sql`CREATE INDEX IF NOT EXISTS titles_fact_text_trgm_idx ON titles USING gin (fact_text gin_trgm_ops)`,
+    sql`CREATE INDEX IF NOT EXISTS titles_sitelinks_idx ON titles (sitelinks DESC)`,
+    sql`CREATE INDEX IF NOT EXISTS locations_name_trgm_idx ON locations USING gin (name gin_trgm_ops) WHERE status = 'published'`,
+    sql`CREATE INDEX IF NOT EXISTS locations_title_trgm_idx ON locations USING gin (title gin_trgm_ops) WHERE status = 'published'`,
+    sql`CREATE INDEX IF NOT EXISTS locations_country_trgm_idx ON locations USING gin (country gin_trgm_ops) WHERE status = 'published'`,
+    sql`CREATE INDEX IF NOT EXISTS locations_status_kind_year_idx ON locations (status, kind, year)`,
+  ];
+  for (const statement of searchIndexes) {
+    try {
+      await db.execute(statement);
+    } catch (err) {
+      console.warn("search index skipped:", (err as Error).message);
+    }
   }
 
   console.log("Done.");

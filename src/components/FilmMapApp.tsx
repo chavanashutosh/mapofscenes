@@ -777,7 +777,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
   };
 
   const handleSearchPick = (pick: SearchPick) => {
-    if (pick.type === "catalogue") return;
+    if (pick.type === "catalogue" || pick.type === "ai") return;
     if (pick.type === "title") {
       setQuery("");
       resetPage();

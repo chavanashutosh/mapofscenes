@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      // Sitemap index (the generated /sitemap/{id}.xml files own the /sitemap.xml route name).
+      {
+        source: "/sitemap.xml",
+        destination: "/sitemap-index.xml",
+      },
       {
         source: "/locations/:id.md",
         destination: "/locations/:id/markdown",

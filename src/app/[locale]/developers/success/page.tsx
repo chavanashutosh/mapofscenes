@@ -11,6 +11,7 @@ type Props = {
 export const metadata = {
   title: "API key issued",
   description: "Your Map of Scenes Agent API key.",
+  robots: { index: false, follow: false },
 };
 
 export default async function DevelopersSuccessPage({ params, searchParams }: Props) {

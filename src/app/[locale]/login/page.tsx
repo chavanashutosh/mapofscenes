@@ -3,6 +3,8 @@ import AuthForm from "@/components/AuthForm";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "@/i18n/navigation";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 type Props = {
   params: Promise<{ locale: string; next?: string }>;
   searchParams: Promise<{ next?: string }>;

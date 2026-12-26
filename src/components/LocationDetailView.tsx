@@ -25,10 +25,12 @@ function DetailImage({
   src,
   alt,
   className,
+  priority = false,
 }: {
   src?: string;
   alt: string;
   className: string;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   if (!src?.trim() || failed) {
@@ -40,6 +42,8 @@ function DetailImage({
       src={src}
       alt={alt}
       className={className}
+      decoding="async"
+      fetchPriority={priority ? "high" : undefined}
       onError={() => setFailed(true)}
     />
   );
@@ -82,6 +86,7 @@ export default function LocationDetailView({ location }: Props) {
               src={location.imageUrl}
               alt={`${location.name} — filming location for ${location.title}`}
               className="detail-photo"
+              priority
             />
             <figcaption className="panel-credit">
               <span className="panel-credit-label">{tLocation("locationPhoto")}</span>
@@ -108,12 +113,26 @@ export default function LocationDetailView({ location }: Props) {
           )}
         </div>
 
-        <p className="detail-summary">{location.summary}</p>
+        <p className="detail-summary">
+          {tLocation("factSentence", {
+            title: location.title,
+            yearPart: location.year ? ` (${location.year})` : "",
+            kind: location.kind === "series" ? "series" : "movie",
+            place: location.name,
+            country: location.country,
+          })}
+        </p>
+        {location.summary ? <p className="detail-summary">{location.summary}</p> : null}
 
         <div className="detail-links">
           <Link href={`/?loc=${encodeURIComponent(location.id)}`} className="ghost-btn">
             <IconMap size={15} /> {tLocation("openInExplorer")}
           </Link>
+          {location.titleQid ? (
+            <Link href={`/title/${location.titleQid}`} className="ghost-btn">
+              {tLocation("moreFromTitle", { title: location.title })}
+            </Link>
+          ) : null}
           {getWikipediaUrls(location).map((url, index) => (
             <a
               key={`wiki-${index}-${url}`}

@@ -4,6 +4,7 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import { socialMeta } from "@/lib/seo";
 
 type Props = {
   children: ReactNode;
@@ -47,17 +48,19 @@ export async function generateMetadata({
       template: t("titleTemplate"),
     },
     description: t("description"),
+    // canonical + hreflang are set per page (see lib/seo.ts); a blanket home-page
+    // language map here would be inherited by every page that does not set its own.
     alternates: {
       types: {
         "text/plain": "/llms.txt",
       },
-      languages: Object.fromEntries(
-        routing.locales.map((code) => [
-          code,
-          code === routing.defaultLocale ? "/" : `/${code}`,
-        ]),
-      ),
     },
+    ...socialMeta({
+      locale,
+      path: "/",
+      title: t("titleDefault"),
+      description: t("description"),
+    }),
   };
 }
 

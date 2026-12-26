@@ -6,7 +6,10 @@
     "locationNotFound": "Location not found — Map of Scenes",
     "locationTitle": "{title} filming location — {name}",
     "developersTitle": "Developers — Agent API",
-    "developersDescription": "Paid Agent API for structured Map of Scenes location data. Cite canonical pages; bulk JSON requires an API key. No ads."
+    "developersDescription": "Paid Agent API for structured Map of Scenes location data. Cite canonical pages; bulk JSON requires an API key. No ads.",
+    "titleFilmingLocations": "{label} filming locations",
+    "titleDescription": "{label} filming locations: {count, plural, one {# real-world location} other {# real-world locations}}, including {places}. Map, photos and sources on Map of Scenes.",
+    "titleDescriptionNoPlaces": "{label} — film and TV filming locations on Map of Scenes. No filming locations are recorded for this title yet."
   },
   "Logo": {
     "homeAria": "Map of Scenes home",
@@ -84,7 +87,14 @@
     "countries": "Countries",
     "catalogue": "All films & series",
     "noLocationYet": "No location yet",
-    "catalogueCount": "{count, number} titles in the catalogue"
+    "catalogueCount": "{count, number} titles in the catalogue",
+    "askAi": "Ask AI: “{query}”",
+    "askAiHint": "Plain-English search — try “horror films in the 1990s”",
+    "aiThinking": "Reading your question…",
+    "aiResults": "AI search results",
+    "aiError": "AI search is not available right now. Try again.",
+    "aiBack": "Back to suggestions",
+    "aiNone": "No matches found. Try fewer words."
   },
   "List": {
     "type": "Type",
@@ -152,7 +162,9 @@
     "loadingMap": "Loading map…",
     "backToMap": "Back to map",
     "filmLocationsMap": "Film locations map",
-    "coordinates": "{lat} , {lng}"
+    "coordinates": "{lat} , {lng}",
+    "moreFromTitle": "All filming locations of {title}",
+    "factSentence": "{title}{yearPart} is {kind, select, series {a TV series} other {a film}} filmed at {place}, {country}."
   },
   "Auth": {
     "backToMap": "← Map",
@@ -301,7 +313,16 @@
       "creator": "Created by {names}",
       "network": "Originally aired on {names}",
       "genre": "Genre: {names}",
-      "production": "Produced by {names}"
+      "production": "Produced by {names}",
+      "screenwriter": "Written by {names}",
+      "cinematography": "Cinematography by {names}",
+      "editing": "Edited by {names}",
+      "setIn": "Set in {names}"
     }
+  },
+  "Seo": {
+    "homeH1": "Map of Scenes — film and TV filming locations",
+    "homeIntro": "Map of Scenes is a free interactive map of real-world film and TV filming locations: {locations} filming locations for {titles} films and series in {countries} countries, each with coordinates, photos and sources.",
+    "popularTitles": "Popular films and series"
   }
 }

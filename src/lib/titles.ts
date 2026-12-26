@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, sql } from "drizzle-orm";
+import { getCached } from "./cache";
 import { getDb } from "./db/client";
 import { getLocationsForTitle } from "./locations";
 import { locations, titles } from "./db/schema";
@@ -23,7 +24,7 @@ export type TitleFact =
   | { t: "seriesSize"; seasons: number; episodes: number }
   | { t: "run"; start: number; end: number }
   | { t: "runSince"; start: number }
-  | { t: "creator" | "network" | "genre" | "production"; names: string[] };
+  | { t: "creator" | "network" | "genre" | "production" | "screenwriter" | "cinematography" | "editing" | "setIn"; names: string[] };
 
 export type TitleEntry = {
   qid: string;
@@ -47,7 +48,7 @@ export function normalizeTitle(value: string): string {
     .trim();
 }
 
-function posterUrlFromFile(file: string | null | undefined): string | undefined {
+export function posterUrlFromFile(file: string | null | undefined): string | undefined {
   if (!file?.trim()) return undefined;
   return COMMONS + encodeURIComponent(file.replace(/ /g, "_"));
 }
@@ -142,14 +143,17 @@ export async function getTitle(
 }
 
 export async function getCatalogueStats(): Promise<{ titles: number; located: number }> {
-  const db = getDb();
-  const [titleCount] = await db.select({ n: count() }).from(titles);
-  const [located] = await db
-    .select({ n: sql<number>`COUNT(DISTINCT ${locations.titleQid})` })
-    .from(locations)
-    .where(and(eq(locations.status, "published"), isNotNull(locations.titleQid)));
-  return {
-    titles: Number(titleCount?.n ?? 0),
-    located: Number(located?.n ?? 0),
-  };
+  // These counts scan the whole catalogue; cache them for 5 minutes.
+  return getCached("catalogue-stats", 300_000, async () => {
+    const db = getDb();
+    const [titleCount] = await db.select({ n: count() }).from(titles);
+    const [located] = await db
+      .select({ n: sql<number>`COUNT(DISTINCT ${locations.titleQid})` })
+      .from(locations)
+      .where(and(eq(locations.status, "published"), isNotNull(locations.titleQid)));
+    return {
+      titles: Number(titleCount?.n ?? 0),
+      located: Number(located?.n ?? 0),
+    };
+  });
 }
