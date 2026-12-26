@@ -80,6 +80,8 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
           <label>
             {t("name")}
             <input
+              id="auth-name"
+              name="name"
               required
               autoComplete="name"
               value={name}
@@ -91,6 +93,8 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         <label>
           {t("email")}
           <input
+            id="auth-email"
+            name="email"
             required
             type="email"
             autoComplete="email"
@@ -102,6 +106,8 @@ export default function AuthForm({ mode, nextPath = "/contribute" }: Props) {
         <label>
           {t("password")}
           <input
+            id="auth-password"
+            name="password"
             required
             type="password"
             autoComplete={isRegister ? "new-password" : "current-password"}

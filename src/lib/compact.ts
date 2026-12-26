@@ -19,11 +19,12 @@ const WIKI = "https://en.wikipedia.org/wiki/Special:FilePath/";
 function packUrl(url: string | undefined): string {
   const value = url?.trim() ?? "";
   if (value.startsWith(WIKI)) return `~${value.slice(WIKI.length)}`;
-  if (value.startsWith(COMMONS)) return `~${value.slice(COMMONS.length)}`;
+  if (value.startsWith(COMMONS)) return `~c:${value.slice(COMMONS.length)}`;
   return value;
 }
 
 function unpackUrl(value: string): string {
+  if (value.startsWith("~c:")) return COMMONS + value.slice(3);
   return value.startsWith("~") ? WIKI + value.slice(1) : value;
 }
 

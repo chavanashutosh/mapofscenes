@@ -341,6 +341,7 @@ export default function SearchBox({
       <input
         ref={inputRef}
         id="location-search"
+        name="q"
         type="search"
         role="combobox"
         aria-expanded={showList}

@@ -192,11 +192,9 @@ export default function LocationList({
   const filtersActive = activeChips.length > 0;
 
   const openRefine = () => {
-    setRefineOpen((open) => {
-      const next = !open;
-      if (next) onRefineOpen?.();
-      return next;
-    });
+    const next = !refineOpen;
+    setRefineOpen(next);
+    if (next) onRefineOpen?.();
   };
 
   const KIND_BUTTONS = [
@@ -274,7 +272,7 @@ export default function LocationList({
           <div className="refine-grid">
             <label className="field">
               <span className="field-label">{t("country")}</span>
-              <select className="select" value={countryFilter} onChange={(e) => onCountryChange(e.target.value)}>
+              <select id="filter-country" name="country" className="select" value={countryFilter} onChange={(e) => onCountryChange(e.target.value)}>
                 <option value="all">{t("allCountries")}</option>
                 {countries.map((country) => (
                   <option key={country} value={country}>
@@ -286,6 +284,8 @@ export default function LocationList({
             <label className="field">
               <span className="field-label">{t("media")}</span>
               <select
+                id="filter-media"
+                name="media"
                 className="select"
                 value={mediaFilter}
                 onChange={(e) => onMediaChange(e.target.value as MediaFilter)}
@@ -299,7 +299,7 @@ export default function LocationList({
             </label>
             <label className="field">
               <span className="field-label">{t("sort")}</span>
-              <select className="select" value={sort} onChange={(e) => onSortChange(e.target.value as SortOption)}>
+              <select id="filter-sort" name="sort" className="select" value={sort} onChange={(e) => onSortChange(e.target.value as SortOption)}>
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {t(option.labelKey)}

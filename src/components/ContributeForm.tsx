@@ -166,6 +166,8 @@ export default function ContributeForm({ user, prefill }: Props) {
       {form[field].map((url, index) => (
         <div key={`${field}-${index}`} className="link-field-row">
           <input
+            id={`${field}-${index}`}
+            name={`${field}-${index}`}
             type="url"
             aria-label={`${label} ${index + 1}`}
             placeholder={placeholder}
@@ -228,6 +230,8 @@ export default function ContributeForm({ user, prefill }: Props) {
             <label>
               {t("filmTitle")}
               <input
+                id="contribute-title"
+                name="title"
                 required
                 placeholder={t("titlePlaceholder")}
                 value={form.title}
@@ -262,6 +266,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("year")}
                 <input
+                  id="contribute-year"
+                  name="year"
                   type="number"
                   min={1888}
                   max={2100}
@@ -275,6 +281,8 @@ export default function ContributeForm({ user, prefill }: Props) {
             <label>
               {t("summary")}
               <textarea
+                id="contribute-summary"
+                name="summary"
                 required
                 maxLength={600}
                 rows={4}
@@ -294,6 +302,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("placeName")}
                 <input
+                  id="contribute-place"
+                  name="name"
                   required
                   placeholder={t("placePlaceholder")}
                   value={form.name}
@@ -303,6 +313,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("country")}
                 <input
+                  id="contribute-country"
+                  name="country"
                   required
                   placeholder={t("countryPlaceholder")}
                   value={form.country}
@@ -315,6 +327,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("latitude")}
                 <input
+                  id="contribute-lat"
+                  name="lat"
                   required
                   inputMode="decimal"
                   placeholder={t("latPlaceholder")}
@@ -325,6 +339,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("longitude")}
                 <input
+                  id="contribute-lng"
+                  name="lng"
                   required
                   inputMode="decimal"
                   placeholder={t("lngPlaceholder")}
@@ -349,6 +365,8 @@ export default function ContributeForm({ user, prefill }: Props) {
               <label>
                 {t("imageUrl")}
                 <input
+                  id="contribute-image"
+                  name="imageUrl"
                   required
                   type="url"
                   placeholder={t("imagePlaceholder")}
@@ -370,6 +388,8 @@ export default function ContributeForm({ user, prefill }: Props) {
             <label>
               {t("imageCredit")}
               <input
+                id="contribute-image-credit"
+                name="imageCredit"
                 placeholder={t("imageCreditPlaceholder")}
                 value={form.imageCredit}
                 onChange={(e) => update("imageCredit", e.target.value)}
@@ -379,6 +399,8 @@ export default function ContributeForm({ user, prefill }: Props) {
             <label>
               Film poster / artwork URL (optional)
               <input
+                id="contribute-poster"
+                name="posterUrl"
                 type="url"
                 placeholder="https://…"
                 value={form.posterUrl}

@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, "..");
 // Prefer /app/seed (image layers) over /app/data (often a persistent volume that can lag).
 const seedDirs = [path.join(root, "seed"), path.join(root, "data")];
 const force = process.env.FORCE_IMPORT === "1";
+const forceFacts = force || process.env.BACKFILL_FACTS === "1";
 
 async function resolveSeedFile(name) {
   for (const dir of seedDirs) {
@@ -378,6 +379,169 @@ async function importTitles(sql) {
 const COMMONS = "https://en.wikipedia.org/wiki/Special:FilePath/";
 
 /** data/title-extras.json rows: [qid, posterFile, posterCredit, posterLicence, facts] */
+function asFacts(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function mergeMissingFacts(current, incoming) {
+  const base = asFacts(current);
+  const extra = asFacts(incoming);
+  if (!extra.length) return base;
+  const have = new Set(base.map((fact) => fact?.t).filter(Boolean));
+  const missing = extra.filter((fact) => fact?.t && !have.has(fact.t));
+  return missing.length ? [...base, ...missing] : base;
+}
+
+async function ensureBootstrapMeta(sql) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS bootstrap_meta (
+      key text PRIMARY KEY,
+      value text NOT NULL
+    )
+  `;
+}
+
+async function readMeta(sql, key) {
+  const rows = await sql`SELECT value FROM bootstrap_meta WHERE key = ${key}`;
+  return rows[0]?.value ?? null;
+}
+
+async function writeMeta(sql, key, value) {
+  await sql`
+    INSERT INTO bootstrap_meta (key, value)
+    VALUES (${key}, ${value})
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+  `;
+}
+
+async function genreFactCount(sql) {
+  const [{ n }] = await sql`
+    SELECT count(*)::int AS n
+    FROM titles
+    WHERE EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(facts) = 'array' THEN facts ELSE '[]'::jsonb END) f
+      WHERE f->>'t' = 'genre'
+    )
+  `;
+  return n;
+}
+
+/** Fill fact types the live catalogue is missing, without replacing facts already stored. */
+async function backfillMissingFacts(sql) {
+  const existingGenre = await genreFactCount(sql);
+  const alreadyDone = (await readMeta(sql, "facts_backfilled")) === "1";
+  // Live catalogue is ~37k titles, so a 50k genre cutoff would never skip.
+  if (!forceFacts && (alreadyDone || existingGenre >= 20_000)) {
+    if (!alreadyDone) await writeMeta(sql, "facts_backfilled", "1");
+    console.log(`[bootstrap-import] ${existingGenre} titles already have genre facts — skip fact backfill`);
+    return 0;
+  }
+  const file = await readJson(await resolveSeedFile("title-extras.json"), { rows: [] });
+  const rows = Array.isArray(file?.rows) ? file.rows : [];
+  if (!rows.length) {
+    console.warn("[bootstrap-import] title-extras.json missing — skip fact backfill");
+    return 0;
+  }
+  console.log(`[bootstrap-import] Backfilling missing facts from ${rows.length} seed rows…`);
+  let updated = 0;
+  for (let i = 0; i < rows.length; i += 400) {
+    const chunk = rows.slice(i, i + 400);
+    const qids = chunk.map((row) => row[0]).filter(Boolean);
+    if (!qids.length) continue;
+    const current = await sql`
+      SELECT qid, poster_file, facts FROM titles WHERE qid = ANY(${qids})
+    `;
+    const byQid = new Map(current.map((row) => [row.qid, row]));
+    const values = [];
+    for (const [qid, posterFile, , , facts] of chunk) {
+      const row = byQid.get(qid);
+      if (!row) continue;
+      const merged = mergeMissingFacts(row.facts, facts);
+      const nextPoster = row.poster_file || posterFile || null;
+      const factsChanged = JSON.stringify(asFacts(row.facts)) !== JSON.stringify(merged);
+      const posterChanged = !row.poster_file && Boolean(posterFile);
+      if (!factsChanged && !posterChanged) continue;
+      values.push([qid, nextPoster, JSON.stringify(merged)]);
+    }
+    if (!values.length) continue;
+    await sql`
+      UPDATE titles AS t SET
+        poster_file = COALESCE(NULLIF(t.poster_file, ''), v.pf),
+        facts = v.f::jsonb
+      FROM (VALUES ${sql(values)}) AS v(qid, pf, f)
+      WHERE t.qid = v.qid
+    `;
+    updated += values.length;
+  }
+  console.log(`[bootstrap-import] backfilled facts on ${updated} titles`);
+  await writeMeta(sql, "facts_backfilled", "1");
+  return updated;
+}
+
+/** Add seed photos only where the live row has no photo yet. */
+async function backfillMissingPhotos(sql) {
+  if (!force && (await readMeta(sql, "photos_backfilled")) === "1") {
+    console.log("[bootstrap-import] photo backfill already done — skip");
+    return 0;
+  }
+  const [{ missing }] = await sql`
+    SELECT count(*)::int AS missing FROM locations WHERE coalesce(image_url, '') = ''
+  `;
+  if (!missing) {
+    await writeMeta(sql, "photos_backfilled", "1");
+    console.log("[bootstrap-import] no missing location photos — skip photo backfill");
+    return 0;
+  }
+  let updated = 0;
+  let readAny = false;
+  for (const name of ["locations.json", "studio-locations.json"]) {
+    const rows = await readJson(await resolveSeedFile(name), []);
+    if (!Array.isArray(rows) || !rows.length) continue;
+    readAny = true;
+    const photos = rows
+      .filter((row) => row?.id && String(row.imageUrl || "").trim())
+      .map((row) => [row.id, String(row.imageUrl).trim(), row.imageCredit || null, row.imageLicence || null]);
+    for (let i = 0; i < photos.length; i += 400) {
+      const chunk = photos.slice(i, i + 400);
+      const result = await sql`
+        UPDATE locations AS l SET
+          image_url = v.url,
+          image_credit = COALESCE(NULLIF(l.image_credit, ''), v.credit),
+          image_licence = COALESCE(NULLIF(l.image_licence, ''), v.licence)
+        FROM (VALUES ${sql(chunk)}) AS v(id, url, credit, licence)
+        WHERE l.id = v.id AND coalesce(l.image_url, '') = ''
+      `;
+      updated += result.count ?? 0;
+    }
+  }
+  console.log(`[bootstrap-import] filled ${updated} missing location photos`);
+  if (readAny) await writeMeta(sql, "photos_backfilled", "1");
+  return updated;
+}
+
+async function rewriteCommonsPosterUrls(sql) {
+  const result = await sql`
+    UPDATE locations
+    SET poster_url = replace(
+      poster_url,
+      'https://commons.wikimedia.org/wiki/Special:FilePath/',
+      'https://en.wikipedia.org/wiki/Special:FilePath/'
+    )
+    WHERE poster_url LIKE 'https://commons.wikimedia.org/wiki/Special:FilePath/%'
+  `;
+  console.log(`[bootstrap-import] rewrote ${result.count ?? 0} Commons poster URLs`);
+}
+
 async function importTitleExtras(sql) {
   const [{ count }] = await sql`SELECT count(*)::int AS count FROM titles WHERE facts IS NOT NULL`;
   if (count > 0 && !force) {
@@ -431,11 +595,18 @@ async function main() {
   const sql = postgres(url, { max: 4, idle_timeout: 20, prepare: false });
   try {
     await ensureSchema(sql);
+    await ensureBootstrapMeta(sql);
     await importLocations(sql);
     // Free location heap before parsing titles.json (~40MB / 543k rows).
     if (typeof global.gc === "function") global.gc();
     await importTitles(sql);
     await importTitleExtras(sql);
+    const filledFacts = await backfillMissingFacts(sql);
+    await backfillMissingPhotos(sql);
+    await rewriteCommonsPosterUrls(sql);
+    if (filledFacts > 0) {
+      await sql`DELETE FROM ai_search_cache`.catch(() => {});
+    }
     await applyDatabaseOptimizations(sql);
     console.log("[bootstrap-import] Done.");
   } finally {

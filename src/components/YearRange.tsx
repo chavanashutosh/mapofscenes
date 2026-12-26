@@ -47,6 +47,8 @@ export default function YearRange({ min, max, value, histogram, onChange }: Prop
         <span className="year-track" aria-hidden />
         <span className="year-fill" style={{ left: `${left}%`, right: `${right}%` }} aria-hidden />
         <input
+          id="year-range-from"
+          name="yearMin"
           type="range"
           min={min}
           max={max}
@@ -56,6 +58,8 @@ export default function YearRange({ min, max, value, histogram, onChange }: Prop
           onChange={(e) => onChange([Math.min(Number(e.target.value), to), to])}
         />
         <input
+          id="year-range-to"
+          name="yearMax"
           type="range"
           min={min}
           max={max}

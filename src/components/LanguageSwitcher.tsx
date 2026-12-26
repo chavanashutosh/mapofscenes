@@ -19,6 +19,8 @@ export default function LanguageSwitcher({ compact = false }: Props) {
     <label className={compact ? "chrome-more-item language-switcher" : "language-switcher"}>
       {!compact && <span className="field-label">{t("language")}</span>}
       <select
+        id="language-switcher"
+        name="language"
         aria-label={t("language")}
         value={locale}
         onChange={(event) => {

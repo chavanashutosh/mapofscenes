@@ -43,6 +43,7 @@ import {
   DEFAULT_DESKTOP_VIEW,
   LAST_MAP_VIEW_KEY,
   LIST_ZOOM_MIN,
+  parseSavedMapView,
 } from "@/lib/map-constants";
 import type { FilmLocation, LocationKind, PublicUser } from "@/lib/types";
 
@@ -861,6 +862,7 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
 
   const flyZoom = isMobile ? MOBILE_NEAR_ZOOM : 9.5;
   const inViewScoped = mapView != null && mapView.zoom >= LIST_ZOOM_MIN;
+  const hasActiveFilters = filterParams.length > 0;
   const locationTotal = inViewScoped
     ? mapPointCount
     : kindFilter === "all"
@@ -875,17 +877,8 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
     }
     if (!isMobile && typeof window !== "undefined") {
       try {
-        const raw = localStorage.getItem(LAST_MAP_VIEW_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as { center?: [number, number]; zoom?: number };
-          const z = parsed.zoom;
-          if (parsed.center?.length === 2 && z != null && Number.isFinite(z) && z >= LIST_ZOOM_MIN) {
-            return {
-              center: parsed.center,
-              zoom: z,
-            };
-          }
-        }
+        const saved = parseSavedMapView(localStorage.getItem(LAST_MAP_VIEW_KEY));
+        if (saved) return saved;
       } catch {
         /* ignore */
       }
@@ -1005,11 +998,17 @@ export default function FilmMapApp({ user, initialLocation = null }: Props) {
           <div className="map-empty" role="status">
             <p className="map-empty-title">{tChrome("emptyInFrameTitle")}</p>
             <p>
-              {isMobile ? tChrome("emptyNearbyNoneBody") : tChrome("emptyInFrameBody")}
+              {isMobile
+                ? tChrome("emptyNearbyNoneBody")
+                : hasActiveFilters
+                  ? tChrome("emptyInFrameBody")
+                  : tChrome("emptyInFrameBodyNoFilters")}
             </p>
-            <button type="button" className="solid-btn" onClick={handleClearFilters}>
-              {tList("clearFilters")}
-            </button>
+            {hasActiveFilters && (
+              <button type="button" className="solid-btn" onClick={handleClearFilters}>
+                {tList("clearFilters")}
+              </button>
+            )}
           </div>
         )}
 

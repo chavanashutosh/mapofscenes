@@ -7,6 +7,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { parseAiQuery } from "../src/lib/ai-search";
 import { clientKeyFromHeaders } from "../src/lib/client-ip";
+import { parseSavedMapView } from "../src/lib/map-constants";
+import { decodeCompact, encodeCompact } from "../src/lib/compact";
 import { isRetryDisabled, nextRetrySeconds, parseRetryAfter } from "../src/lib/retry-after";
 import {
   AI_CACHE_TTL_MS,
@@ -115,6 +117,45 @@ check(
     clientKeyFromHeaders(headersWith({ "x-real-ip": "198.51.100.8" })) === "198.51.100.8",
 );
 check("client ip: default local", clientKeyFromHeaders(new Headers()) === "local");
+
+const packed = encodeCompact([
+  {
+    id: "wiki-photo",
+    name: "Wiki",
+    title: "Film",
+    kind: "movie",
+    lat: 1,
+    lng: 2,
+    country: "France",
+    summary: "",
+    imageUrl: "https://en.wikipedia.org/wiki/Special:FilePath/Wiki.jpg?width=800",
+    posterUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Poster.jpg?width=500",
+    status: "published",
+  },
+]);
+const unpacked = decodeCompact(packed)[0];
+check(
+  "compact urls: wikipedia and commons hosts survive the round trip",
+  unpacked.imageUrl === "https://en.wikipedia.org/wiki/Special:FilePath/Wiki.jpg?width=800" &&
+    unpacked.posterUrl === "https://commons.wikimedia.org/wiki/Special:FilePath/Poster.jpg?width=500",
+  JSON.stringify(unpacked),
+);
+
+// 3c. Saved map view must reject bad coordinates and zoom values.
+check(
+  "saved view: accepts valid view",
+  JSON.stringify(parseSavedMapView(JSON.stringify({ center: [-140, -30], zoom: 8 }))) ===
+    JSON.stringify({ center: [-140, -30], zoom: 8 }),
+);
+check(
+  "saved view: rejects bad latitude, longitude, zoom and JSON",
+  parseSavedMapView(JSON.stringify({ center: [-30, -140], zoom: 8 })) === null &&
+    parseSavedMapView(JSON.stringify({ center: [200, 10], zoom: 8 })) === null &&
+    parseSavedMapView(JSON.stringify({ center: [10, 50], zoom: 2 })) === null &&
+    parseSavedMapView(JSON.stringify({ center: [10, 50], zoom: 99 })) === null &&
+    parseSavedMapView("not json") === null &&
+    parseSavedMapView(null) === null,
+);
 
 async function runAsyncChecks() {
   // Fake store with the same shape as the Postgres store, so checks stay offline.
