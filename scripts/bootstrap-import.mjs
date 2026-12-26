@@ -222,11 +222,20 @@ async function applyDatabaseOptimizations(sql) {
   }
 }
 
+async function catalogueNeedsSeed(sql) {
+  if (force) return true;
+  return (await readMeta(sql, "catalogue_seeded")) !== "1";
+}
+
 async function importLocations(sql) {
   const [{ count }] = await sql`SELECT count(*)::int AS count FROM locations`;
-  if (count > 0 && !force) {
+  const refresh = await catalogueNeedsSeed(sql);
+  if (count > 0 && !refresh) {
     console.log(`[bootstrap-import] ${count} locations already present — skip locations`);
-    return;
+    return false;
+  }
+  if (count > 0) {
+    console.log(`[bootstrap-import] ${count} locations present — seeding catalogue updates`);
   }
 
   const mainLocs = await readJson(await resolveSeedFile("locations.json"), []);
@@ -285,10 +294,13 @@ async function importLocations(sql) {
         poster_licence = EXCLUDED.poster_licence,
         wikipedia_urls = EXCLUDED.wikipedia_urls,
         source_urls = EXCLUDED.source_urls,
-        status = EXCLUDED.status,
-        title_qid = EXCLUDED.title_qid,
-        submitted_by = EXCLUDED.submitted_by,
-        submitted_by_email = EXCLUDED.submitted_by_email,
+        status = CASE
+          WHEN locations.submitted_by IS NOT NULL THEN locations.status
+          ELSE EXCLUDED.status
+        END,
+        title_qid = COALESCE(EXCLUDED.title_qid, locations.title_qid),
+        submitted_by = COALESCE(locations.submitted_by, EXCLUDED.submitted_by),
+        submitted_by_email = COALESCE(locations.submitted_by_email, EXCLUDED.submitted_by_email),
         updated_at = now()
     `;
     if ((i / batchSize) % 20 === 0 || i + batchSize >= all.length) {
@@ -297,13 +309,18 @@ async function importLocations(sql) {
       );
     }
   }
+  return all.length > 0;
 }
 
 async function importTitles(sql) {
   const [{ count }] = await sql`SELECT count(*)::int AS count FROM titles`;
-  if (count > 0 && !force) {
+  const refresh = await catalogueNeedsSeed(sql);
+  if (count > 0 && !refresh) {
     console.log(`[bootstrap-import] ${count} titles already present — skip titles`);
-    return;
+    return false;
+  }
+  if (count > 0) {
+    console.log(`[bootstrap-import] ${count} titles present — seeding catalogue updates`);
   }
 
   // Load titles alone so we don't OOM alongside locations.json.
@@ -343,7 +360,7 @@ async function importTitles(sql) {
         kind = EXCLUDED.kind,
         year = EXCLUDED.year,
         country = EXCLUDED.country,
-        poster_file = EXCLUDED.poster_file,
+        poster_file = COALESCE(NULLIF(EXCLUDED.poster_file, ''), titles.poster_file),
         sitelinks = EXCLUDED.sitelinks,
         search_text = EXCLUDED.search_text
     `;
@@ -374,6 +391,7 @@ async function importTitles(sql) {
   } catch (err) {
     console.warn("[bootstrap-import] pg_trgm skipped:", err.message);
   }
+  return titleRows.length > 0;
 }
 
 const COMMONS = "https://en.wikipedia.org/wiki/Special:FilePath/";
@@ -596,10 +614,14 @@ async function main() {
   try {
     await ensureSchema(sql);
     await ensureBootstrapMeta(sql);
-    await importLocations(sql);
+    const seededLocations = await importLocations(sql);
     // Free location heap before parsing titles.json (~40MB / 543k rows).
     if (typeof global.gc === "function") global.gc();
-    await importTitles(sql);
+    const seededTitles = await importTitles(sql);
+    if (seededLocations && seededTitles) {
+      await writeMeta(sql, "catalogue_seeded", "1");
+      console.log("[bootstrap-import] catalogue seed complete");
+    }
     await importTitleExtras(sql);
     const filledFacts = await backfillMissingFacts(sql);
     await backfillMissingPhotos(sql);
